@@ -98,7 +98,9 @@ Control-flow, case-arrival and resource-model mining use differential evolution 
 `num_iterations` caps distinct candidate evaluations per stage. When a fixed or categorical
 search space fits within the budget, Simod evaluates each configuration once. Each candidate
 still runs `num_evaluations_per_iteration` simulations and uses the configured log-distance metric.
-Parallel repetitions reuse worker processes throughout the stage to amortize native compilation.
+For crisp-calendar models with probability-based routing, Prosimos compiles a smaller Cimba trial
+when it writes simulation logs. Models with data rules, priorities, batching, or multitasking use
+the full trial. Parallel repetitions reuse worker processes throughout the stage to amortize compilation.
 
 ## For developers
 
