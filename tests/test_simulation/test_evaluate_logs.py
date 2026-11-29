@@ -7,7 +7,8 @@ from simod.simulation.prosimos import evaluate_logs
 
 
 @pytest.mark.parametrize("parallel", [True, False])
-def test_evaluate_logs(parallel):
+def test_evaluate_logs(parallel, monkeypatch):
+    monkeypatch.setattr("simod.simulation.prosimos.cpu_count", 2 if parallel else 1)
     metrics = [
         Metric.CIRCADIAN_EMD,
         Metric.ABSOLUTE_EMD,
@@ -40,4 +41,9 @@ def test_evaluate_logs(parallel):
         validation_log_ids=log_ids,
     )
 
-    assert len(results) > 0
+    assert [(row["run_num"], row["metric"]) for row in results] == [
+        (index, metric) for index in range(len(log_paths)) for metric in metrics
+    ]
+    for row in results:
+        if log_paths[row["run_num"]].name == "validation_log.csv":
+            assert row["distance"] == pytest.approx(0)

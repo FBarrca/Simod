@@ -109,7 +109,7 @@ class HyperoptIterationParams:
         provided_model_path: Optional[Path],
         project_name: str,
     ) -> "HyperoptIterationParams":
-        """Create the params for this run from the hyperopt dictionary returned by the fmin function."""
+        """Create the params for this run from a candidate selected by the mining search."""
         gateway_probabilities_method = GatewayProbabilitiesDiscoveryMethod.from_str(
             hyperopt_dict["gateway_probabilities_method"]
         )

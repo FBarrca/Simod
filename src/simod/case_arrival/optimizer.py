@@ -3,10 +3,9 @@ import shutil
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-import hyperopt
 import numpy as np
 import pandas as pd
-from hyperopt import STATUS_FAIL, STATUS_OK, Trials, fmin, hp, tpe
+from simod.search import STATUS_FAIL, STATUS_OK, search
 from pix_framework.discovery.case_arrival import discover_case_arrival_model, CaseArrivalModel
 from pix_framework.filesystem.file_manager import create_folder, get_random_folder_id, remove_asset
 
@@ -15,7 +14,7 @@ from ..cli_formatter import print_message, print_step, print_subsection
 from ..event_log.event_log import EventLog
 from ..settings.case_arrival_settings import CaseArrivalSettings
 from ..simulation.parameters.BPS_model import BPSModel
-from ..simulation.prosimos import simulate_and_evaluate
+from ..simulation.prosimos import simulate_and_evaluate, simulation_workers
 from ..utilities import get_process_model_path, get_simulation_parameters_path, hyperopt_step
 
 
@@ -63,9 +62,6 @@ class CaseArrivalOptimizer:
     # Quality measure of each hyperopt iteration
     evaluation_measurements: pd.DataFrame
 
-    # Set of trials for the hyperparameter optimization process
-    _bayes_trials = Trials
-
     def __init__(
         self,
         event_log: EventLog,
@@ -89,8 +85,7 @@ class CaseArrivalOptimizer:
                 "outlier_threshold",
             ]
         )
-        # Instantiate trials for hyper-optimization process
-        self._bayes_trials = Trials()
+        self.trials = []
         self.iteration_index = 0
 
     def _hyperopt_iteration(self, hyperopt_iteration_dict: dict):
@@ -144,7 +139,7 @@ class CaseArrivalOptimizer:
         Run the case arrival optimization process.
 
         This method defines the hyperparameter search space and executes a
-        TPE-hyperparameter optimization process to discover the best case arrival model.
+        differential-evolution search to discover the best case arrival model.
         It evaluates multiple iterations and selects the best-performing set of parameters
         for its discovery.
 
@@ -157,24 +152,13 @@ class CaseArrivalOptimizer:
         self.iteration_index = 0
         search_space = self._define_search_space()
 
-        # Launch optimization process
-        params_best_iteration = fmin(
-            fn=self._hyperopt_iteration,
-            space=search_space,
-            algo=tpe.suggest,
-            max_evals=self.settings.num_iterations,
-            trials=self._bayes_trials,
-            show_progressbar=False,
-        )
-        params_best_iteration = hyperopt.space_eval(search_space, params_best_iteration)
+        with simulation_workers(self.settings.num_evaluations_per_iteration):
+            self.trials, best_result = search(search_space, self._hyperopt_iteration, self.settings.num_iterations)
 
-        # Process best results
-        results = pd.DataFrame(self._bayes_trials.results).sort_values("loss")
-        best_result = results[results.status == STATUS_OK].iloc[0]
 
         # Re-build parameters of the best hyperopt iteration
         best_hyperopt_parameters = HyperoptIterationParams.from_hyperopt_dict(
-            hyperopt_dict=params_best_iteration,
+            hyperopt_dict=best_result["params"],
             optimization_metric=self.settings.optimization_metric,
             output_dir=best_result["output_dir"],
             project_name=self.event_log.process_name,
@@ -201,17 +185,7 @@ class CaseArrivalOptimizer:
         return best_hyperopt_parameters
 
     def _define_search_space(self) -> dict:
-        space = {}
-        # Outlier threshold
-        if isinstance(self.settings.outlier_threshold, tuple):
-            space["outlier_threshold"] = hp.uniform(
-                "outlier_threshold",
-                self.settings.outlier_threshold[0],
-                self.settings.outlier_threshold[1]
-            )
-        else:
-            space["outlier_threshold"] = self.settings.outlier_threshold
-        return space
+        return {"outlier_threshold": self.settings.outlier_threshold}
 
     def cleanup(self):
         remove_asset(self.base_directory)
@@ -224,7 +198,7 @@ class CaseArrivalOptimizer:
         process_model_path: Path
     ) -> Tuple[str, dict]:
         # Compute mean distance if status is OK
-        if status is STATUS_OK:
+        if status == STATUS_OK:
             distance = np.mean([x["distance"] for x in evaluation_measurements])
             # Change status if distance value is negative
             if distance < 0.0:
@@ -233,7 +207,7 @@ class CaseArrivalOptimizer:
             distance = 1.0
         # Define response dict
         response = {
-            "loss": distance,  # Loss value for the fmin function
+            "loss": distance,
             "status": status,  # Status of the optimization iteration
             "output_dir": output_dir,
             "process_model_path": process_model_path,

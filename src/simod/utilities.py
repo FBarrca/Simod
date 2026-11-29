@@ -8,7 +8,7 @@ from builtins import float
 from pathlib import Path
 from typing import List, Tuple, Union
 
-from hyperopt import STATUS_FAIL, STATUS_OK
+from simod.search import STATUS_FAIL, STATUS_OK
 
 
 def get_project_dir() -> Path:

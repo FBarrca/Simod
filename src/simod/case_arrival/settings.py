@@ -63,7 +63,7 @@ class HyperoptIterationParams:
         output_dir: Path,
         project_name: str,
     ) -> "HyperoptIterationParams":
-        """Create the params for this run from the hyperopt dictionary returned by the fmin function."""
+        """Create the params for this run from a candidate selected by the mining search."""
         outlier_threshold = hyperopt_dict.get("outlier_threshold", 20.0)
 
         return HyperoptIterationParams(

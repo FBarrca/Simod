@@ -4,10 +4,9 @@ import shutil
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-import hyperopt
 import numpy as np
 import pandas as pd
-from hyperopt import STATUS_FAIL, STATUS_OK, Trials, fmin, hp, tpe
+from simod.search import STATUS_FAIL, STATUS_OK, search
 from pix_framework.discovery.resource_calendar_and_performance.calendar_discovery_parameters import (
     CalendarDiscoveryParameters,
 )
@@ -23,7 +22,7 @@ from ..event_log.event_log import EventLog
 from ..prioritization.discovery import discover_prioritization_rules
 from ..settings.resource_model_settings import CalendarType, ResourceModelSettings
 from ..simulation.parameters.BPS_model import BPSModel
-from ..simulation.prosimos import simulate_and_evaluate
+from ..simulation.prosimos import simulate_and_evaluate, simulation_workers
 from ..utilities import get_process_model_path, get_simulation_parameters_path, hyperopt_step
 
 
@@ -56,7 +55,7 @@ class ResourceModelOptimizer:
 
     Notes
     -----
-    - Optimization is performed using TPE-hyperparameter optimization.
+    - Optimization is performed using Cimba differential evolution.
     """
 
     # Event log with train/validation partitions
@@ -71,9 +70,6 @@ class ResourceModelOptimizer:
     best_bps_model: Optional[BPSModel]
     # Quality measure of each hyperopt iteration
     evaluation_measurements: pd.DataFrame
-
-    # Set of trials for the hyperparameter optimization process
-    _bayes_trials = Trials
 
     def __init__(
         self,
@@ -103,8 +99,7 @@ class ResourceModelOptimizer:
                 "output_dir",
             ]
         )
-        # Instantiate trials for hyper-optimization process
-        self._bayes_trials = Trials()
+        self.trials = []
         self.iteration_index = 0
         # Discover resource pools (performance purposes) if needed
         if self.settings.discovery_type is CalendarType.DIFFERENTIATED_BY_POOL:
@@ -202,7 +197,7 @@ class ResourceModelOptimizer:
         Runs the resource model optimization process.
 
         This method defines the hyperparameter search space and executes a
-        TPE-hyperparameter optimization process to discover the best resource model.
+        differential-evolution search to discover the best resource model.
         It evaluates multiple iterations and selects the best-performing set of parameters
         for its discovery.
 
@@ -215,24 +210,13 @@ class ResourceModelOptimizer:
         self.iteration_index = 0
         search_space = self._define_search_space(settings=self.settings)
 
-        # Launch optimization process
-        params_best_iteration = fmin(
-            fn=self._hyperopt_iteration,
-            space=search_space,
-            algo=tpe.suggest,
-            max_evals=self.settings.num_iterations,
-            trials=self._bayes_trials,
-            show_progressbar=False,
-        )
-        params_best_iteration = hyperopt.space_eval(search_space, params_best_iteration)
+        with simulation_workers(self.settings.num_evaluations_per_iteration):
+            self.trials, best_result = search(search_space, self._hyperopt_iteration, self.settings.num_iterations)
 
-        # Process best results
-        results = pd.DataFrame(self._bayes_trials.results).sort_values("loss")
-        best_result = results[results.status == STATUS_OK].iloc[0]
 
         # Re-build parameters of the best hyperopt iteration
         best_hyperopt_parameters = HyperoptIterationParams.from_hyperopt_dict(
-            hyperopt_dict=params_best_iteration,
+            hyperopt_dict=best_result["params"],
             optimization_metric=self.settings.optimization_metric,
             discovery_type=self.settings.discovery_type,
             output_dir=best_result["output_dir"],
@@ -276,55 +260,20 @@ class ResourceModelOptimizer:
 
     def _define_search_space(self, settings: ResourceModelSettings):
         space = {}
-
-        # If discovery type requires discovery, create search space for parameters
-        if settings.discovery_type in [
+        if settings.discovery_type in (
             CalendarType.UNDIFFERENTIATED,
             CalendarType.DIFFERENTIATED_BY_RESOURCE,
             CalendarType.DIFFERENTIATED_BY_POOL,
-        ]:
-            if isinstance(settings.granularity, tuple):
-                space["granularity"] = hp.uniform("granularity", settings.granularity[0], settings.granularity[1])
-            else:
-                space["granularity"] = settings.granularity
-
-            if isinstance(settings.confidence, tuple):
-                space["confidence"] = hp.uniform("confidence", settings.confidence[0], settings.confidence[1])
-            else:
-                space["confidence"] = settings.confidence
-
-            if isinstance(settings.support, tuple):
-                space["support"] = hp.uniform("support", settings.support[0], settings.support[1])
-            else:
-                space["support"] = settings.support
-
-            if isinstance(settings.participation, tuple):
-                space["participation"] = hp.uniform(
-                    "participation", settings.participation[0], settings.participation[1]
-                )
-            else:
-                space["participation"] = settings.participation
-
-            if settings.discover_prioritization_rules and len(self._prioritization_rules) > 0:
-                space["discover_prioritization_rules"] = hp.choice("discover_prioritization_rules", [True, False])
-            else:
-                space["discover_prioritization_rules"] = False
-
-            if settings.discover_batching_rules and len(self._batching_rules) > 0:
-                space["discover_batching_rules"] = hp.choice("discover_batching_rules", [True, False])
-            else:
-                space["discover_batching_rules"] = False
+        ):
+            space = {key: getattr(settings, key) for key in ("granularity", "confidence", "support", "participation")}
+            space["discover_prioritization_rules"] = (
+                [True, False] if settings.discover_prioritization_rules and self._prioritization_rules else False
+            )
+            space["discover_batching_rules"] = (
+                [True, False] if settings.discover_batching_rules and self._batching_rules else False
+            )
         elif settings.discovery_type == CalendarType.DIFFERENTIATED_BY_RESOURCE_FUZZY:
-            if isinstance(settings.granularity, tuple):
-                space["granularity"] = hp.uniform("granularity", settings.granularity[0], settings.granularity[1])
-            else:
-                space["granularity"] = settings.granularity
-
-            if isinstance(settings.fuzzy_angle, tuple):
-                space["fuzzy_angle"] = hp.uniform("fuzzy_angle", settings.fuzzy_angle[0], settings.fuzzy_angle[1])
-            else:
-                space["fuzzy_angle"] = settings.fuzzy_angle
-
+            space.update(granularity=settings.granularity, fuzzy_angle=settings.fuzzy_angle)
         return space
 
     def _process_measurements(self, params: HyperoptIterationParams, status: str, evaluation_measurements: list):
@@ -361,7 +310,7 @@ class ResourceModelOptimizer:
         status: str, evaluation_measurements: list, output_dir: Path, process_model_path: Path
     ) -> Tuple[str, dict]:
         # Compute mean distance if status is OK
-        if status is STATUS_OK:
+        if status == STATUS_OK:
             distance = np.mean([x["distance"] for x in evaluation_measurements])
             # Change status if distance value is negative
             if distance < 0.0:
@@ -370,7 +319,7 @@ class ResourceModelOptimizer:
             distance = 1.0
         # Define response dict
         response = {
-            "loss": distance,  # Loss value for the fmin function
+            "loss": distance,
             "status": status,  # Status of the optimization iteration
             "output_dir": output_dir,
             "process_model_path": process_model_path,

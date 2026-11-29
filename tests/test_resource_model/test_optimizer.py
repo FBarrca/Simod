@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-from hyperopt import STATUS_OK
+from simod.search import STATUS_OK
 from pix_framework.discovery.case_arrival import discover_case_arrival_model
 from pix_framework.discovery.gateway_probabilities import compute_gateway_probabilities
 from pix_framework.discovery.resource_calendar_and_performance.calendar_discovery_parameters import CalendarType
@@ -188,5 +188,5 @@ def test_resource_model_optimizer(entry_point, test_data):
     )
     # Assert that the returned result actually has the smallest distance
     assert len(optimizer.evaluation_measurements) > 0
-    iteration_results = pd.DataFrame(optimizer._bayes_trials.results).sort_values(by="loss", ascending=True)
+    iteration_results = pd.DataFrame(optimizer.trials).sort_values(by="loss", ascending=True)
     assert iteration_results[iteration_results["status"] == STATUS_OK].iloc[0]["output_dir"] == result.output_dir

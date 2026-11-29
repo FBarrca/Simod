@@ -76,7 +76,7 @@ class HyperoptIterationParams:
         process_model_path: Path,
         project_name: str,
     ) -> "HyperoptIterationParams":
-        """Create the params for this run from the hyperopt dictionary returned by the fmin function."""
+        """Create the params for this run from a candidate selected by the mining search."""
         # Extract model discovery parameters if needed (by default None)
         granularity = None
         confidence = None

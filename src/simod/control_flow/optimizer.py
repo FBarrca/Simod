@@ -3,10 +3,9 @@ import shutil
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-import hyperopt
 import numpy as np
 import pandas as pd
-from hyperopt import STATUS_FAIL, STATUS_OK, Trials, fmin, hp, tpe
+from simod.search import STATUS_FAIL, STATUS_OK, search
 from pix_framework.discovery.gateway_probabilities import (
     GatewayProbabilities,
     GatewayProbabilitiesDiscoveryMethod,
@@ -23,7 +22,7 @@ from ..cli_formatter import print_message, print_step, print_subsection
 from ..event_log.event_log import EventLog
 from ..settings.control_flow_settings import ControlFlowSettings, ProcessModelDiscoveryAlgorithm
 from ..simulation.parameters.BPS_model import BPSModel
-from ..simulation.prosimos import simulate_and_evaluate
+from ..simulation.prosimos import simulate_and_evaluate, simulation_workers
 from ..utilities import get_process_model_path, get_simulation_parameters_path, hyperopt_step
 
 
@@ -56,7 +55,7 @@ class ControlFlowOptimizer:
     Notes
     -----
     - If no process model is provided, a discovery method will be used.
-    - Optimization is performed using TPE-hyperparameter optimization.
+    - Optimization is performed using Cimba differential evolution.
     """
 
     # Event log with train/validation partitions
@@ -76,8 +75,6 @@ class ControlFlowOptimizer:
     _need_to_discover_model: bool
     # Path to the training log in XES format, needed for Split Miner
     _xes_train_log_path: Optional[Path] = None
-    # Set of trials for the hyperparameter optimization process
-    _bayes_trials = Trials
 
     def __init__(self, event_log: EventLog, bps_model: BPSModel, settings: ControlFlowSettings, base_directory: Path):
         # Save event log, optimization settings, and output directory
@@ -113,8 +110,7 @@ class ControlFlowOptimizer:
                 "f_score"
             ]
         )
-        # Instantiate trials for hyper-optimization process
-        self._bayes_trials = Trials()
+        self.trials = []
         self.iteration_index = 0
 
     def _hyperopt_iteration(self, hyperopt_iteration_dict: dict):
@@ -194,7 +190,7 @@ class ControlFlowOptimizer:
         Runs the control-flow optimization process.
 
         This method defines the hyperparameter search space and executes a
-        TPE-hyperparameter optimization process to discover the best control-flow model.
+        differential-evolution search to discover the best control-flow model.
         It evaluates multiple iterations and selects the best-performing set of parameters
         for its discovery.
 
@@ -212,27 +208,16 @@ class ControlFlowOptimizer:
         self.iteration_index = 0
         search_space = self._define_search_space(settings=self.settings)
 
-        # Launch optimization process
-        best_hyperopt_params = fmin(
-            fn=self._hyperopt_iteration,
-            space=search_space,
-            algo=tpe.suggest,
-            max_evals=self.settings.num_iterations,
-            trials=self._bayes_trials,
-            show_progressbar=False,
-        )
-        best_hyperopt_params = hyperopt.space_eval(search_space, best_hyperopt_params)
+        with simulation_workers(self.settings.num_evaluations_per_iteration):
+            self.trials, best_result = search(search_space, self._hyperopt_iteration, self.settings.num_iterations)
 
-        # Process best results
-        results = pd.DataFrame(self._bayes_trials.results).sort_values("loss")
-        best_result = results[results.status == STATUS_OK].iloc[0]
         assert best_result[
             "process_model_path"
         ].exists(), f"Best model path {best_result['process_model_path']} does not exist"
 
         # Re-build parameters of the best hyperopt iteration
         best_hyperopt_parameters = HyperoptIterationParams.from_hyperopt_dict(
-            hyperopt_dict=best_hyperopt_params,
+            hyperopt_dict=best_result["params"],
             optimization_metric=self.settings.optimization_metric,
             mining_algorithm=self.settings.mining_algorithm,
             provided_model_path=None if self._need_to_discover_model else self.initial_bps_model.process_model,
@@ -266,52 +251,17 @@ class ControlFlowOptimizer:
         return best_hyperopt_parameters
 
     def _define_search_space(self, settings: ControlFlowSettings) -> dict:
-        space = {}
-        if isinstance(settings.gateway_probabilities, list):
-            space["gateway_probabilities_method"] = hp.choice(
-                "gateway_probabilities_method", settings.gateway_probabilities
-            )
-        else:
-            space["gateway_probabilities_method"] = settings.gateway_probabilities
-
-        # Process model discovery parameters if we need to discover it
+        space = {"gateway_probabilities_method": settings.gateway_probabilities}
         if self._need_to_discover_model:
             if settings.mining_algorithm == ProcessModelDiscoveryAlgorithm.SPLIT_MINER_V1:
-                if isinstance(settings.epsilon, tuple):
-                    space["epsilon"] = hp.uniform("epsilon", settings.epsilon[0], settings.epsilon[1])
-                else:
-                    space["epsilon"] = settings.epsilon
-
-                if isinstance(settings.eta, tuple):
-                    space["eta"] = hp.uniform("eta", settings.eta[0], settings.eta[1])
-                else:
-                    space["eta"] = settings.eta
-
-                if isinstance(settings.prioritize_parallelism, list):
-                    space["prioritize_parallelism"] = hp.choice(
-                        "prioritize_parallelism", [str(value) for value in settings.prioritize_parallelism]
-                    )
-                else:
-                    space["prioritize_parallelism"] = str(settings.prioritize_parallelism)
-
-                if isinstance(settings.replace_or_joins, list):
-                    space["replace_or_joins"] = hp.choice(
-                        "replace_or_joins", [str(value) for value in settings.replace_or_joins]
-                    )
-                else:
-                    space["replace_or_joins"] = str(settings.replace_or_joins)
+                space.update(epsilon=settings.epsilon, eta=settings.eta)
+                for key in ("prioritize_parallelism", "replace_or_joins"):
+                    value = getattr(settings, key)
+                    space[key] = [str(option) for option in value] if isinstance(value, list) else str(value)
             elif settings.mining_algorithm == ProcessModelDiscoveryAlgorithm.SPLIT_MINER_V2:
-                if isinstance(settings.epsilon, tuple):
-                    space["epsilon"] = hp.uniform("epsilon", settings.epsilon[0], settings.epsilon[1])
-                else:
-                    space["epsilon"] = settings.epsilon
-
+                space["epsilon"] = settings.epsilon
         if settings.discover_branch_rules and settings.f_score:
-            if isinstance(settings.f_score, tuple):
-                space["f_score"] = hp.uniform("f_score", settings.f_score[0], settings.f_score[1])
-            else:
-                space["f_score"] = settings.f_score
-
+            space["f_score"] = settings.f_score
         return space
 
     def cleanup(self):
@@ -322,7 +272,7 @@ class ControlFlowOptimizer:
         status: str, evaluation_measurements: list, output_dir: Path, process_model_path: Path
     ) -> Tuple[str, dict]:
         # Compute mean distance if status is OK
-        if status is STATUS_OK:
+        if status == STATUS_OK:
             distance = np.mean([x["distance"] for x in evaluation_measurements])
             # Change status if distance value is negative
             if distance < 0.0:
@@ -331,7 +281,7 @@ class ControlFlowOptimizer:
             distance = 1.0
         # Define response dict
         response = {
-            "loss": distance,  # Loss value for the fmin function
+            "loss": distance,
             "status": status,  # Status of the optimization iteration
             "output_dir": output_dir,
             "process_model_path": process_model_path,

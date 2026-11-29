@@ -23,8 +23,8 @@ in SIMOD.
 
 In its standard workflow, SIMOD receives an event log and a configuration file, and
 runs an iterative process to discover the BPS model that bests reflect the behavior captured in the input event log.
-This iterative process is designed as a pipeline-based architecture composed of multiple stages that run a
-TPE-optimization process to obtain the parameters that lead to the most accurate model.
+This iterative process is designed as a pipeline-based architecture composed of multiple stages that use Cimba differential
+evolution or enumerate small categorical spaces to minimize the configured log-distance metric.
 
 Alternatively, SIMOD can additionally receive as input a BPMN model of the process. In this case, SIMOD skips the
 corresponding discovery phase, and builds the BPS model over the input BPMN model.

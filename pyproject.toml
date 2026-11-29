@@ -17,7 +17,7 @@ packages = [{ include = "simod", from = "src" }]
 [tool.poetry.dependencies]
 python = ">=3.11,<3.13"
 click = "^8.4.2"
-hyperopt = "^0.3.0"
+cimba = { version = "0.10.0", extras = ["optimize"] }
 lxml = "^6.1.1"
 matplotlib = "^3.11.1"
 networkx = "^3.6.1"

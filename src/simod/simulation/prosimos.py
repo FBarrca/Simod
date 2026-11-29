@@ -1,6 +1,7 @@
-import itertools
 import multiprocessing
 from concurrent.futures import ProcessPoolExecutor as Pool
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Tuple
@@ -8,12 +9,37 @@ from typing import List, Tuple
 import pandas as pd
 from pix_framework.io.event_log import PROSIMOS_LOG_IDS, EventLogIDs, read_csv_log
 from prosimos.simulation_engine import run_simulation
+from prosimos.warning_logger import warning_logger
 
 from simod.cli_formatter import print_message, print_notice, print_warning
 from simod.metrics import compute_metric
 from ..settings.common_settings import Metric
 
 cpu_count = multiprocessing.cpu_count()
+_worker_pool = ContextVar("simulation_worker_pool", default=None)
+
+
+@contextmanager
+def simulation_workers(repetitions):
+    """Keep compiled Prosimos kernels alive across candidates in one mining stage."""
+    count = min(repetitions, cpu_count)
+    if count < 1:
+        raise ValueError("At least one simulation is required")
+    if count == 1 or _worker_pool.get() is not None:
+        yield
+        return
+    with Pool(count, mp_context=multiprocessing.get_context("spawn")) as pool:
+        token = _worker_pool.set(pool)
+        try:
+            yield
+        finally:
+            _worker_pool.reset(token)
+
+
+def _map_repetitions(fn, args):
+    with simulation_workers(len(args)):
+        pool = _worker_pool.get()
+        return list(map(fn, args) if pool is None else pool.map(fn, args))
 
 
 @dataclass
@@ -59,6 +85,7 @@ def simulate(settings: ProsimosSettings):
     """
     print_message(f"Simulation settings: {settings}")
 
+    warning_logger.clear_warnings()
     run_simulation(
         bpmn_path=settings.bpmn_path.__str__(),
         json_path=settings.parameters_path.__str__(),
@@ -119,13 +146,11 @@ def simulate_and_evaluate(
     - Simulated logs are automatically compared with `validation_log`.
     """
 
-    simulation_log_paths = simulate_in_parallel(
-        process_model_path, num_simulations, output_dir, parameters_path, simulation_cases, simulation_start_time
-    )
-
-    evaluation_measurements = evaluate_logs(metrics, simulation_log_paths, validation_log, validation_log_ids)
-
-    return evaluation_measurements
+    with simulation_workers(num_simulations):
+        simulation_log_paths = simulate_in_parallel(
+            process_model_path, num_simulations, output_dir, parameters_path, simulation_cases, simulation_start_time
+        )
+        return evaluate_logs(metrics, simulation_log_paths, validation_log, validation_log_ids)
 
 
 def simulate_in_parallel(
@@ -147,8 +172,6 @@ def simulate_in_parallel(
     :param simulation_start_time: Start time of the simulation.
     :return: Paths to the simulated logs.
     """
-    global cpu_count
-
     w_count = min(num_simulations, cpu_count)
 
     simulation_arguments = [
@@ -164,8 +187,7 @@ def simulate_in_parallel(
 
     print_notice(f"Simulating {len(simulation_arguments)} times with {w_count} workers")
 
-    with Pool(w_count) as pool:
-        pool.map(simulate, simulation_arguments)
+    _map_repetitions(simulate, simulation_arguments)
 
     simulation_log_paths = [simulation_argument.output_log_path for simulation_argument in simulation_arguments]
 
@@ -181,55 +203,21 @@ def evaluate_logs(
     """
     Calculates the evaluation metrics for the simulated logs comparing it with the validation log.
     """
-    global cpu_count
-
     w_count = min(len(simulation_log_paths), cpu_count)
 
-    # Read simulated logs
-
-    read_arguments = [
-        (simulation_log_paths[index], PROSIMOS_LOG_IDS, index) for index in range(len(simulation_log_paths))
+    arguments = [
+        (path, index, validation_log, validation_log_ids, metrics) for index, path in enumerate(simulation_log_paths)
     ]
-
-    print_notice(f"Reading {len(read_arguments)} simulated logs with {w_count} workers")
-
-    with Pool(w_count) as pool:
-        simulated_logs = pool.map(_read_simulated_log, read_arguments)
-
-    # Evaluate
-
-    evaluation_arguments = [
-        (validation_log, validation_log_ids, log, PROSIMOS_LOG_IDS, metrics) for log in simulated_logs
-    ]
-
-    print_notice(f"Evaluating {len(evaluation_arguments)} simulated logs with {w_count} workers")
-
-    with Pool(w_count) as pool:
-        evaluation_measurements = pool.map(_evaluate_logs_using_metrics, evaluation_arguments)
-    evaluation_measurements = list(itertools.chain.from_iterable(evaluation_measurements))
-
-    return evaluation_measurements
+    print_notice(f"Evaluating {len(arguments)} simulated logs with {w_count} workers")
+    return [measurement for run in _map_repetitions(_evaluate_log, arguments) for measurement in run]
 
 
-def _read_simulated_log(arguments: Tuple):
-    log_path, log_ids, simulation_repetition_index = arguments
-
-    df = read_csv_log(log_path, log_ids=log_ids)
-
-    df["role"] = df["resource"]
-    df["source"] = "simulation"
-    df["run_num"] = simulation_repetition_index
-
-    return df
-
-
-def _evaluate_logs_using_metrics(arguments: Tuple) -> List[dict]:
-    validation_log: pd.DataFrame = arguments[0]
-    validation_log_ids: EventLogIDs = arguments[1]
-    simulated_log: pd.DataFrame = arguments[2]
-    simulated_log_ids: EventLogIDs = arguments[3]
-    metrics: List[Metric] = arguments[4]
-
+def _evaluate_log(arguments: Tuple) -> List[dict]:
+    path, index, validation_log, validation_log_ids, metrics = arguments
+    simulated_log = read_csv_log(path, log_ids=PROSIMOS_LOG_IDS)
+    simulated_log["role"] = simulated_log["resource"]
+    simulated_log["source"] = "simulation"
+    simulated_log["run_num"] = index
     if len(simulated_log) > 0:
         rep = simulated_log.iloc[0].run_num
     else:
@@ -238,7 +226,7 @@ def _evaluate_logs_using_metrics(arguments: Tuple) -> List[dict]:
 
     measurements = []
     for metric in metrics:
-        value = compute_metric(metric, validation_log, validation_log_ids, simulated_log, simulated_log_ids)
+        value = compute_metric(metric, validation_log, validation_log_ids, simulated_log, PROSIMOS_LOG_IDS)
         measurements.append({"run_num": rep, "metric": metric, "distance": value})
 
     return measurements

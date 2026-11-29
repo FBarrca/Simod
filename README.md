@@ -91,6 +91,15 @@ of each element:
 - Complete configuration example with all the possible
   parameters ([here](https://github.com/AutomatedProcessImprovement/Simod/blob/master/resources/config/complete_configuration.yml)).
 
+## Mining performance
+
+Control-flow, case-arrival and resource-model mining use differential evolution from
+[Cimba 0.10.0](https://github.com/FBarrca/cimba_python/tree/v0.10.0) with its `optimize` extra.
+`num_iterations` caps distinct candidate evaluations per stage. When a fixed or categorical
+search space fits within the budget, Simod evaluates each configuration once. Each candidate
+still runs `num_evaluations_per_iteration` simulations and uses the configured log-distance metric.
+Parallel repetitions reuse worker processes throughout the stage to amortize native compilation.
+
 ## For developers
 
 ### Testing
