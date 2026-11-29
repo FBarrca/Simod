@@ -6,7 +6,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Tuple
 
+import numpy as np
 import pandas as pd
+from scipy.stats import wasserstein_distance
 from pix_framework.io.event_log import PROSIMOS_LOG_IDS, EventLogIDs, read_csv_log
 from prosimos.simulation_engine import run_simulation
 from prosimos.warning_logger import warning_logger
@@ -77,6 +79,7 @@ class ProsimosSettings:
     output_log_path: Path
     num_simulation_cases: int
     simulation_start: pd.Timestamp
+    capture_hours: bool = False
 
 
 def simulate(settings: ProsimosSettings):
@@ -96,6 +99,13 @@ def simulate(settings: ProsimosSettings):
     """
     print_message(f"Simulation settings: {settings}")
 
+    histogram = None
+
+    def observe_times(epoch, offsets):
+        nonlocal histogram
+        start_us = pd.Timestamp(epoch).as_unit("us").asm8.view("i8")
+        histogram = np.unique((start_us + offsets) // 3_600_000_000, return_counts=True)
+
     warning_logger.clear_warnings()
     run_simulation(
         bpmn_path=settings.bpmn_path.__str__(),
@@ -104,8 +114,10 @@ def simulate(settings: ProsimosSettings):
         stat_out_path=None,  # No statistics
         log_out_path=settings.output_log_path.__str__(),
         starting_at=settings.simulation_start.isoformat(),
+        log_time_observer=observe_times if settings.capture_hours else None,
         is_event_added_to_log=False,  # Don't add Events (start/end/timers) to output log
     )
+    return histogram
 
 
 def simulate_and_evaluate(
@@ -158,10 +170,31 @@ def simulate_and_evaluate(
     """
 
     with simulation_workers(num_simulations):
-        simulation_log_paths = simulate_in_parallel(
+        jobs = _simulation_jobs(
             process_model_path, num_simulations, output_dir, parameters_path, simulation_cases, simulation_start_time
         )
-        return evaluate_logs(metrics, simulation_log_paths, validation_log, validation_log_ids)
+        reference = _validation_hours(validation_log, validation_log_ids) if metrics == [Metric.ABSOLUTE_EMD] else None
+        for job in jobs:
+            job.capture_hours = reference is not None
+        histograms = _map_repetitions(simulate, jobs)
+        if reference is not None and all(hist is not None for hist in histograms):
+            hours, counts = reference
+            return [
+                {"run_num": index, "metric": Metric.ABSOLUTE_EMD,
+                 "distance": wasserstein_distance(hours, sim_hours, counts, sim_counts)}
+                for index, (sim_hours, sim_counts) in enumerate(histograms)
+            ]
+        return evaluate_logs(metrics, [job.output_log_path for job in jobs], validation_log, validation_log_ids)
+
+
+def _validation_hours(log, ids):
+    times = pd.concat([log[ids.start_time], log[ids.end_time]], ignore_index=True)
+    # The reference metric floors its origin in local time. Simod reads logs in UTC.
+    if not isinstance(times.dtype, pd.DatetimeTZDtype) or str(times.dt.tz) != "UTC":
+        return None
+    if times.empty or times.isna().any():
+        return None
+    return np.unique(times.dt.as_unit("us").array.asi8 // 3_600_000_000, return_counts=True)
 
 
 def simulate_in_parallel(
@@ -183,6 +216,15 @@ def simulate_in_parallel(
     :param simulation_start_time: Start time of the simulation.
     :return: Paths to the simulated logs.
     """
+    jobs = _simulation_jobs(
+        process_model_path, num_simulations, output_dir, parameters_path, simulation_cases, simulation_start_time
+    )
+    _map_repetitions(simulate, jobs)
+    return [job.output_log_path for job in jobs]
+
+
+def _simulation_jobs(process_model_path, num_simulations, output_dir, parameters_path, simulation_cases,
+                     simulation_start_time):
     w_count = min(num_simulations, cpu_count)
 
     simulation_arguments = [
@@ -198,11 +240,7 @@ def simulate_in_parallel(
 
     print_notice(f"Simulating {len(simulation_arguments)} times with {w_count} workers")
 
-    _map_repetitions(simulate, simulation_arguments)
-
-    simulation_log_paths = [simulation_argument.output_log_path for simulation_argument in simulation_arguments]
-
-    return simulation_log_paths
+    return simulation_arguments
 
 
 def evaluate_logs(

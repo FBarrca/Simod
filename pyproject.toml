@@ -34,7 +34,7 @@ scipy = "^1.17.1"
 statistics = "^1.0.3.5"
 tqdm = "^4.70.0"
 xmltodict = "^1.0.4"
-prosimos = { git = "https://github.com/FBarrca/Prosimos.git", rev = "59e94528c79238c526ba0e53c12de5ea7b6bc73c" }
+prosimos = { git = "https://github.com/FBarrca/Prosimos.git", rev = "6646a664de78b75a157ffe405b50c51d9a44a102" }
 extraneous-activity-delays = "^2.3.0"
 openxes-cli-py = "^0.1.15"
 pix-framework = "^0.15.0"

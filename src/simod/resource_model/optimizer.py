@@ -14,6 +14,7 @@ from pix_framework.discovery.resource_model import ResourceModel, discover_resou
 from pix_framework.discovery.resource_profiles import discover_pool_resource_profiles
 from pix_framework.filesystem.file_manager import create_folder, get_random_folder_id, remove_asset
 
+from .pooled_calendars import PooledCalendarDiscovery
 from .repair import repair_with_missing_activities
 from .settings import HyperoptIterationParams
 from ..batching.discovery import discover_batching_rules
@@ -108,6 +109,10 @@ class ResourceModelOptimizer:
             )
         else:
             self._resource_pools = None
+        self._pool_discovery = (
+            PooledCalendarDiscovery(self.event_log.train_partition, self.event_log.log_ids, self._resource_pools)
+            if self._resource_pools else None
+        )
         # Prioritization
         if self.settings.discover_prioritization_rules and len(self.initial_bps_model.case_attributes) > 0:
             print_subsection("Discovering prioritization rules")
@@ -247,6 +252,8 @@ class ResourceModelOptimizer:
 
     def _discover_resource_model(self, params: CalendarDiscoveryParameters) -> ResourceModel:
         print_step(f"Discovering resource model with {params}")
+        if self._pool_discovery is not None:
+            return self._pool_discovery.fit(params, copy.deepcopy(self._resource_pools))
         return discover_resource_model(
             event_log=self.event_log.train_partition,
             log_ids=self.event_log.log_ids,

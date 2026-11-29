@@ -71,3 +71,35 @@ def test_workers_reused_across_stages_and_released_on_resize(monkeypatch):
     large.__exit__.assert_called_once()
     assert factory.call_count == 2
     assert prosimos._worker_pool.get() is None
+
+
+@pytest.mark.parametrize("captures", [True, False])
+def test_absolute_score_from_observer_and_csv_match(tmp_path, monkeypatch, captures):
+    import numpy as np
+    import pandas as pd
+    from pix_framework.io.event_log import PROSIMOS_LOG_IDS as ids
+    from simod.simulation import prosimos
+
+    epoch = pd.Timestamp("2024-01-01T01:30:00+01:30")
+    offsets = np.array([[0, 3_599_999_999], [3_600_000_000, 7_200_000_000]])
+    log = pd.DataFrame({
+        ids.case: [0, 1], ids.activity: ["A", "B"], ids.resource: ["R", "R"],
+        ids.start_time: epoch + pd.to_timedelta(offsets[:, 0], unit="us"),
+        ids.end_time: epoch + pd.to_timedelta(offsets[:, 1], unit="us"),
+    })
+
+    def simulate(**kwargs):
+        log.to_csv(kwargs["log_out_path"], index=False)
+        if captures:
+            kwargs["log_time_observer"](epoch, offsets)
+
+    monkeypatch.setattr(prosimos, "run_simulation", simulate)
+    if captures:
+        monkeypatch.setattr(prosimos, "read_csv_log", lambda *a, **kw: pytest.fail("unexpected CSV reread"))
+    validation = log.copy()
+    for column in [ids.start_time, ids.end_time]:
+        validation[column] = validation[column].dt.tz_convert("UTC") - pd.Timedelta(hours=3)
+    score = prosimos.simulate_and_evaluate(
+        tmp_path / "model", tmp_path / "params", tmp_path, 2, epoch, validation, ids, [Metric.ABSOLUTE_EMD]
+    )[0]
+    assert score["distance"] == pytest.approx(3.0)
