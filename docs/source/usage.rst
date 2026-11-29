@@ -78,6 +78,6 @@ The column names can be specified as part of the configuration file (`see here <
 Output
 ------
 Simod discovers a business process simulation model that can be simulated using the
-`Prosimos simulator <https://github.com/AutomatedProcessImprovement/Prosimos>`_, which is embedded in Simod.
+`FBarrca fork of the Prosimos simulator <https://github.com/FBarrca/Prosimos>`_.
 
 Once SIMOD is finished, the discovered BPS model can be found in the `outputs` directory, under the folder `best_result`.
