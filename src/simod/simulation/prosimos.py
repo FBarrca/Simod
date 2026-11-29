@@ -1,6 +1,6 @@
 import multiprocessing
 from concurrent.futures import ProcessPoolExecutor as Pool
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,25 +20,36 @@ _worker_pool = ContextVar("simulation_worker_pool", default=None)
 
 
 @contextmanager
-def simulation_workers(repetitions):
-    """Keep compiled Prosimos kernels alive across candidates in one mining stage."""
-    count = min(repetitions, cpu_count)
-    if count < 1:
-        raise ValueError("At least one simulation is required")
-    if count == 1 or _worker_pool.get() is not None:
-        yield
-        return
-    with Pool(count, mp_context=multiprocessing.get_context("spawn")) as pool:
-        token = _worker_pool.set(pool)
+def mining_workers():
+    """Reuse compiled workers across candidates and stages for the duration of a mining run."""
+    with ExitStack() as stack:
+        token = _worker_pool.set((stack, {}))
         try:
             yield
         finally:
             _worker_pool.reset(token)
 
 
+@contextmanager
+def simulation_workers(repetitions):
+    count = min(repetitions, cpu_count)
+    if count < 1:
+        raise ValueError("At least one simulation is required")
+    if count == 1:
+        yield None
+        return
+    with mining_workers() if _worker_pool.get() is None else nullcontext():
+        stack, pools = _worker_pool.get()
+        if count not in pools:
+            # Release the previous stage's workers before changing pool size.
+            stack.close()
+            pools.clear()
+            pools[count] = stack.enter_context(Pool(count, mp_context=multiprocessing.get_context("spawn")))
+        yield pools[count]
+
+
 def _map_repetitions(fn, args):
-    with simulation_workers(len(args)):
-        pool = _worker_pool.get()
+    with simulation_workers(len(args)) as pool:
         return list(map(fn, args) if pool is None else pool.map(fn, args))
 
 

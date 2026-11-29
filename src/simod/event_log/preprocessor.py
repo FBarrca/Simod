@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+import numpy as np
 import pandas as pd
 from pix_framework.enhancement.concurrency_oracle import OverlappingConcurrencyOracle
 from pix_framework.enhancement.multitasking import adjust_durations
@@ -113,6 +114,9 @@ class Preprocessor:
     def _add_enabled_times(self, enable_time_concurrency_threshold: float):
         print_step("Adding enabled times")
 
+        if self._add_enabled_times_for_short_traces(enable_time_concurrency_threshold):
+            return
+
         configuration = StartTimeEstimatorConfiguration(
             log_ids=self._log_ids,
             concurrency_thresholds=ConcurrencyThresholds(df=enable_time_concurrency_threshold),
@@ -120,3 +124,50 @@ class Preprocessor:
         )
         # The start times are the original ones, so use overlapping concurrency oracle
         OverlappingConcurrencyOracle(self._log, configuration).add_enabled_times(self._log)
+
+    def _add_enabled_times_for_short_traces(self, threshold: float) -> bool:
+        """Count interval overlaps in bounded arrays and find each event's latest eligible predecessor."""
+        ids = self._log_ids
+        log = self._log
+        if log.empty or log[[ids.activity, ids.case, ids.start_time, ids.end_time]].isna().any().any():
+            return False
+
+        labels, activities = pd.factorize(log[ids.activity])
+        traces = log.groupby(ids.case, observed=True).indices.values()
+        # Bound both the activity matrix and each temporary event-by-event matrix.
+        if len(activities) > 256 or any(len(trace) > 128 for trace in traces):
+            return False
+        try:
+            start = pd.DatetimeIndex(log[ids.start_time]).as_unit("ns").asi8
+            end = pd.DatetimeIndex(log[ids.end_time]).as_unit("ns").asi8
+        except pd.errors.OutOfBoundsDatetime:
+            return False
+        # PIX uses Python datetimes (microseconds) and directional containment
+        # for instantaneous events. Delegate those boundary cases to its oracle.
+        if (end <= start).any() or (start % 1000).any() or (end % 1000).any():
+            return False
+
+        overlaps = np.zeros((len(activities), len(activities)), dtype=np.int64)
+        occurrences = np.zeros_like(overlaps)
+        for trace in traces:
+            activity = labels[trace]
+            starts, ends = start[trace], end[trace]
+            distinct, counts = np.unique(activity, return_counts=True)
+            occurrences[np.ix_(distinct, distinct)] += np.outer(counts, counts)
+            left, right = np.nonzero((starts[:, None] < ends) & (ends[:, None] > starts))
+            np.add.at(overlaps, (activity[left], activity[right]), 1)
+
+        concurrent = np.zeros_like(overlaps, dtype=bool)
+        present = occurrences > 0
+        concurrent[present] = overlaps[present] / occurrences[present] >= threshold
+        np.fill_diagonal(concurrent, False)
+        enabled = np.empty_like(start)
+        for trace in traces:
+            activity = labels[trace]
+            starts, ends = start[trace], end[trace]
+            eligible = (ends <= starts[:, None]) & ~concurrent[activity[:, None], activity]
+            enabled[trace] = np.max(
+                np.broadcast_to(ends, eligible.shape), axis=1, where=eligible, initial=starts.min()
+            )
+        log[ids.enabled_time] = pd.to_datetime(enabled, utc=True)
+        return True

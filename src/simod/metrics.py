@@ -1,4 +1,5 @@
 import datetime
+from collections import Counter
 
 import pandas as pd
 from log_distance_measures.absolute_event_distribution import (
@@ -192,10 +193,28 @@ def get_n_grams_distribution_distance(
     """
     Distance measure between two event logs computing the difference in the frequencies of the n-grams observed in
     the event logs (being the n-grams of an event log all the groups of n consecutive elements observed in it).
-    :return: The MAE between the frequency of trigrams occurring in one log vs the other.
+    :return: Sum of absolute n-gram count differences divided by the total count across both logs.
     """
-    mae = n_gram_distribution_distance(original_log, original_log_ids, simulated_log, simulated_log_ids, n=n)
-    return mae
+    if n < 1 or any(
+        log[ids.activity].isna().any() or isinstance(log[ids.case].dtype, pd.CategoricalDtype)
+        for log, ids in ((original_log, original_log_ids), (simulated_log, simulated_log_ids))
+    ):
+        return n_gram_distribution_distance(original_log, original_log_ids, simulated_log, simulated_log_ids, n=n)
+
+    def histogram(log, ids):
+        ordered = log.sort_values([ids.start_time, ids.end_time])
+        labels = ordered[ids.activity].to_numpy()
+        padding = [None] * (n - 1)
+        counts = Counter()
+        for positions in ordered.groupby(ids.case, sort=False).indices.values():
+            trace = padding + labels[positions].tolist() + padding
+            counts.update(zip(*(trace[offset:] for offset in range(n))))
+        return counts
+
+    original = histogram(original_log, original_log_ids)
+    simulated = histogram(simulated_log, simulated_log_ids)
+    difference = sum(abs(original[key] - simulated[key]) for key in original.keys() | simulated.keys())
+    return difference / (original.total() + simulated.total())
 
 
 def get_dl(

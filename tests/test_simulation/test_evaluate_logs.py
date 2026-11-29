@@ -47,3 +47,27 @@ def test_evaluate_logs(parallel, monkeypatch):
     for row in results:
         if log_paths[row["run_num"]].name == "validation_log.csv":
             assert row["distance"] == pytest.approx(0)
+
+
+def test_workers_reused_across_stages_and_released_on_resize(monkeypatch):
+    from unittest.mock import MagicMock
+    from simod.simulation import prosimos
+
+    small, large = MagicMock(), MagicMock()
+    factory = MagicMock(side_effect=[small, large])
+    monkeypatch.setattr(prosimos, "Pool", factory)
+    monkeypatch.setattr(prosimos, "cpu_count", 4)
+    with prosimos.mining_workers():
+        with prosimos.simulation_workers(2) as first:
+            pass
+        with prosimos.simulation_workers(1) as serial:
+            assert serial is None
+        with prosimos.simulation_workers(2) as second:
+            assert first is second
+        with prosimos.simulation_workers(3) as third:
+            assert third is not first
+            small.__exit__.assert_called_once()
+            large.__exit__.assert_not_called()
+    large.__exit__.assert_called_once()
+    assert factory.call_count == 2
+    assert prosimos._worker_pool.get() is None

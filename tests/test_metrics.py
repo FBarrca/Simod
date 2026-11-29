@@ -29,3 +29,23 @@ def test_absolute_timestamp_emd(entry_point, test_data):
     # Test similar log
     emd = get_absolute_emd(original_log, original_log_ids, original_log, simulated_log_ids)
     assert emd == 0.0
+
+
+@pytest.mark.parametrize("n", [2, 3])
+def test_ngram_scores_match_reference_with_ties_and_short_cases(n):
+    import pandas as pd
+    from log_distance_measures.n_gram_distribution import n_gram_distribution_distance
+    from simod.metrics import get_n_grams_distribution_distance
+
+    ids = DEFAULT_XES_IDS
+    log = pd.DataFrame({
+        ids.case: [2, 1, 1, 2, 3, 1],
+        ids.activity: ["b", "a", "b", "a", "solo", "b"],
+        ids.start_time: [3, 2, 2, 0, 1, 2],
+        ids.end_time: [4, 4, 4, 1, 2, 3],
+    })
+    other = log.iloc[[5, 2, 1, 3, 4]].copy()
+    other.loc[4, ids.activity] = "unseen"
+    assert get_n_grams_distribution_distance(log, ids, other, ids, n) == n_gram_distribution_distance(
+        log, ids, other, ids, n=n
+    )

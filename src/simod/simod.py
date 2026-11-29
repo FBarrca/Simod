@@ -35,7 +35,7 @@ from simod.runtime_meter import RuntimeMeter
 from simod.settings.control_flow_settings import ProcessModelDiscoveryAlgorithm
 from simod.settings.simod_settings import SimodSettings
 from simod.simulation.parameters.BPS_model import BPSModel
-from simod.simulation.prosimos import simulate_and_evaluate
+from simod.simulation.prosimos import mining_workers, simulate_and_evaluate
 from simod.utilities import get_process_model_path, get_simulation_parameters_path
 
 
@@ -103,6 +103,7 @@ class Simod:
         self._best_result_dir = self._output_dir / "best_result"
         create_folder(self._best_result_dir)
 
+    @mining_workers()
     def run(self, runtimes: Optional[RuntimeMeter] = None):
         """
         Executes the SIMOD pipeline to discover the BPS model that better reflects the behavior recorded in the input

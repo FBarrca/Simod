@@ -1,5 +1,4 @@
 import pandas as pd
-from pix_framework.discovery.prioritization.discovery import discover_priority_rules
 from pix_framework.io.event_log import EventLogIDs
 
 from ..data_attributes.types import CaseAttribute
@@ -13,6 +12,8 @@ def discover_prioritization_rules(
     Discover prioritization rules from a log.
     The enabled_time column is required. If it is missing, it will be estimated using the start-time-estimator.
     """
+    from pix_framework.discovery.prioritization.discovery import discover_priority_rules
+
     case_attribute_names = list(map(lambda x: x.name, case_attributes))
 
     rules = discover_priority_rules(
