@@ -1,6 +1,7 @@
 from pathlib import Path
 from typing import Optional
 
+import numpy as np
 import pandas as pd
 import pendulum
 from openxes_cli.lib import csv_to_xes
@@ -231,21 +232,15 @@ def write_xes(
     """
     Writes the log to a file in XES format.
     """
-    # Copy event log to modify
-    df = event_log.copy()
-    # Transform timestamps to expected format
-    xes_datetime_format = "YYYY-MM-DDTHH:mm:ss.SSSZ"
-    # Start time
-    if only_complete_events:
-        df[log_ids.start_time] = ""
-    else:
-        df[log_ids.start_time] = df[log_ids.start_time].apply(
-            lambda x: pendulum.parse(x.isoformat()).format(xes_datetime_format)
-        )
-    # End time
-    df[log_ids.end_time] = df[log_ids.end_time].apply(
-        lambda x: pendulum.parse(x.isoformat()).format(xes_datetime_format)
-    )
+    df = event_log[[log_ids.case, log_ids.activity, log_ids.resource, log_ids.start_time, log_ids.end_time]].copy()
+    for clock in [log_ids.start_time, log_ids.end_time]:
+        if clock == log_ids.start_time and only_complete_events:
+            df[clock] = ""
+        elif isinstance(df[clock].dtype, pd.DatetimeTZDtype) and str(df[clock].dt.tz) == "UTC" and df[clock].notna().all():
+            stamps = df[clock].dt.tz_localize(None).to_numpy(dtype="datetime64[ms]")
+            df[clock] = np.char.add(np.datetime_as_string(stamps, unit="ms"), "+00:00")
+        else:
+            df[clock] = df[clock].apply(lambda x: pendulum.parse(x.isoformat()).format("YYYY-MM-DDTHH:mm:ss.SSSZ"))
     # Rename columns to XES expected
     df = df.rename(
         columns={

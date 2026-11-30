@@ -5,7 +5,7 @@ from typing import List, Optional
 
 import pandas as pd
 from pix_framework.discovery.case_arrival import discover_case_arrival_model
-from pix_framework.discovery.gateway_probabilities import compute_gateway_probabilities
+from simod.control_flow.probabilities import compute_gateway_probabilities
 from pix_framework.discovery.resource_calendar_and_performance.calendar_discovery_parameters import (
     CalendarDiscoveryParameters,
 )

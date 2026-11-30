@@ -1,0 +1,15 @@
+config,version,gateways,branch_rules,resource_calendars,resource_profiles
+configuration_one_shot,base,2,0,19,19
+configuration_one_shot,fork,2,0,19,19
+configuration_example_with_provided_process_model,base,3,0,6,6
+configuration_example_with_provided_process_model,fork,3,0,6,6
+configuration_example,base,2,0,19,19
+configuration_example,fork,2,0,19,19
+configuration_example_fuzzy,base,2,0,19,19
+configuration_example_fuzzy,fork,2,0,19,19
+configuration_example_data_aware,base,2,0,19,19
+configuration_example_data_aware,fork,2,0,19,19
+configuration_example_with_evaluation,base,2,0,19,19
+configuration_example_with_evaluation,fork,2,0,19,19
+complete_configuration,base,3,0,11,19
+complete_configuration,fork,3,0,19,19

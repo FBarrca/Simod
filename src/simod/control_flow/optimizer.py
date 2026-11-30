@@ -11,13 +11,13 @@ from simod.search import STATUS_FAIL, STATUS_OK, search
 from pix_framework.discovery.gateway_probabilities import (
     GatewayProbabilities,
     GatewayProbabilitiesDiscoveryMethod,
-    compute_gateway_probabilities,
 )
 from simod.branch_rules.discovery import discover_branch_rules, fit_branch_rule_sweep, map_branch_rules_to_flows
 from simod.branch_rules.types import BranchRules
 from pix_framework.filesystem.file_manager import create_folder, get_random_folder_id, remove_asset
 from pix_framework.io.bpm_graph import BPMNGraph
 
+from .probabilities import compute_gateway_probabilities
 from .discovery import discover_process_model
 from .settings import HyperoptIterationParams
 from ..cli_formatter import print_message, print_step, print_subsection
@@ -90,10 +90,10 @@ class ControlFlowOptimizer:
             # Not provided, create path to best discovered model
             self._need_to_discover_model = True
             # Export training log (XES format) for SplitMiner
-            self._xes_train_both_timestamps_log_path = self.base_directory / (self.event_log.process_name + ".xes")
-            self.event_log.train_to_xes(self._xes_train_both_timestamps_log_path)
-            self._xes_train_only_end_log_path = self.base_directory / (self.event_log.process_name + "_only_end.xes")
-            self.event_log.train_to_xes(self._xes_train_only_end_log_path, only_complete_events=True)
+            only_complete = settings.mining_algorithm is ProcessModelDiscoveryAlgorithm.SPLIT_MINER_V1
+            suffix = "_only_end.xes" if only_complete else ".xes"
+            self._xes_train_log_path = self.base_directory / (self.event_log.process_name + suffix)
+            self.event_log.train_to_xes(self._xes_train_log_path, only_complete_events=only_complete)
         else:
             # Process model provided
             self._need_to_discover_model = False
@@ -337,10 +337,7 @@ class ControlFlowOptimizer:
         if self._sweeping_f_score() and key in self._discovered_graphs:
             shutil.copyfile(self._discovered_graphs[key], output_model_path)
             return output_model_path
-        if params.mining_algorithm is ProcessModelDiscoveryAlgorithm.SPLIT_MINER_V1:
-            discover_process_model(self._xes_train_only_end_log_path, output_model_path, params)
-        else:
-            discover_process_model(self._xes_train_both_timestamps_log_path, output_model_path, params)
+        discover_process_model(self._xes_train_log_path, output_model_path, params)
         if self._sweeping_f_score():
             self._discovered_graphs[key] = output_model_path
         return output_model_path

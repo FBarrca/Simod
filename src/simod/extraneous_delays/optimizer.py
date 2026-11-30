@@ -14,6 +14,7 @@ from pix_framework.filesystem.file_manager import remove_asset
 
 from simod.cli_formatter import print_step
 from simod.event_log.event_log import EventLog
+from simod.extraneous_delays.availability import can_index_delays, indexed_timers
 from simod.extraneous_delays.types import ExtraneousDelay
 from simod.settings.extraneous_delays_settings import ExtraneousDelaysSettings
 from simod.simulation.parameters.BPS_model import BPSModel
@@ -85,6 +86,8 @@ class ExtraneousDelaysOptimizer:
             enhancer = HyperOptEnhancer(self.event_log.train_validation_partition, simulation_model, configuration)
             enhancer.enhance_simulation_model_with_delays()
             best_timers = enhancer.best_timers
+        elif can_index_delays(self.event_log.train_validation_partition, configuration):
+            best_timers = indexed_timers(self.event_log.train_validation_partition, configuration)
         else:
             enhancer = DirectEnhancer(self.event_log.train_validation_partition, simulation_model, configuration)
             best_timers = enhancer.timers
