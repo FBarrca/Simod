@@ -128,3 +128,11 @@ poetry run pytest -m "not integration" --cov=simod
 
 For more details about the installation, usage, and implementation **visit the documentation here:**  
 📖 ️ [https://simod.readthedocs.io/en/latest/](https://simod.readthedocs.io/en/latest/)
+
+### Activity postconditions
+
+Simod writes `best_result/activity_postconditions.json` during model discovery. For each observed state change it records the activity, attribute, previous value, new value, and how often the change occurred among activity executions starting from that observed state. Unchanged executions count in the denominator. For example, a review that sets a flag in 8 of 20 opportunities has a rate of 0.4. Use `common.discover_activity_postconditions: false` to disable the report.
+
+This analysis treats event attributes as snapshots at completion. It examines binary numeric or Boolean flags and categorical strings with up to 16 states. A previous observation from the same case supplies the incoming state. Missing snapshots, ambiguous completion order and overlapping executions are excluded from the relevant comparisons. Cases with missing or invalid recorded activity times are excluded. The first observation of a flag establishes its value. Logs that record only changed fields need conversion to completion snapshots to use this interpretation.
+
+The report includes per-transition counts for earlier and later cases. The later group starts at the 70th percentile of case arrival order. Cases spanning the cutoff appear only in the overall counts. A transition earns `repeated_in_later_cases` when at least three distinct cases exhibit it in each group. This is evidence of recurrence and leaves causality for the process owner to assess. Executable Prosimos updates continue to come from simulation attribute discovery.

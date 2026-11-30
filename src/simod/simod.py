@@ -23,6 +23,7 @@ from simod.control_flow.discovery import discover_process_model, add_bpmn_diagra
 from simod.control_flow.optimizer import ControlFlowOptimizer
 from simod.control_flow.settings import HyperoptIterationParams as ControlFlowHyperoptIterationParams
 from simod.data_attributes.discovery import discover_data_attributes
+from simod.data_attributes.postconditions import discover_activity_postconditions
 from simod.event_log.event_log import EventLog
 from simod.extraneous_delays.optimizer import ExtraneousDelaysOptimizer
 from simod.extraneous_delays.types import ExtraneousDelay
@@ -247,6 +248,10 @@ class Simod:
             bpmn_graph=best_bpmn_graph,
             discovery_method=best_control_flow_params.gateway_probabilities_method,
         )
+        if self._settings.common.discover_activity_postconditions:
+            report = discover_activity_postconditions(self._event_log.recorded_model_log(), self._event_log.log_ids)
+            with (self._best_result_dir / "activity_postconditions.json").open("w") as stream:
+                json.dump(report, stream, indent=2, allow_nan=False)
         #  Branch Rules
         if self._settings.control_flow.discover_branch_rules:
             print_section("Discovering branch conditions")

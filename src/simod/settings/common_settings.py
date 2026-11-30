@@ -167,6 +167,7 @@ class CommonSettings(BaseModel):
     # Common config
     clean_intermediate_files: bool = True
     discover_data_attributes: bool = False
+    discover_activity_postconditions: bool = True
 
     @staticmethod
     def from_dict(config: dict, config_dir: Optional[Path] = None) -> "CommonSettings":
@@ -263,6 +264,7 @@ class CommonSettings(BaseModel):
             evaluation_metrics=metrics,
             clean_intermediate_files=clean_up,
             discover_data_attributes=discover_data_attributes,
+            discover_activity_postconditions=config.get("discover_activity_postconditions", True),
         )
 
     def to_dict(self) -> dict:
@@ -283,4 +285,5 @@ class CommonSettings(BaseModel):
             "evaluation_metrics": [str(metric) for metric in self.evaluation_metrics],
             "clean_intermediate_files": self.clean_intermediate_files,
             "discover_data_attributes": self.discover_data_attributes,
+            "discover_activity_postconditions": self.discover_activity_postconditions,
         }

@@ -57,6 +57,8 @@ class EventLog:
         self.train_validation_partition = log_train_validation
         self.test_partition = log_test
         self.log_ids = log_ids
+        self._recorded_log = None
+        self._recorded_columns = log_train_validation.columns
 
         if process_name is not None:
             self.process_name = process_name
@@ -142,7 +144,7 @@ class EventLog:
         train_df, validation_df = split_log(train_validation_df, log_ids, training_percentage=split_ratio)
 
         # Return EventLog instance with different partitions
-        return EventLog(
+        result = EventLog(
             log_train=train_df,
             log_validation=validation_df,
             log_train_validation=train_validation_df,
@@ -150,6 +152,18 @@ class EventLog:
             log_ids=log_ids,
             process_name=get_process_name_from_log_path(train_log_path) if process_name is None else process_name,
         )
+
+        result._recorded_columns = event_log.columns
+        estimated_starts = log_ids.start_time not in event_log or event_log[log_ids.start_time].isna().any()
+        if preprocessing_settings.multitasking or estimated_starts:
+            result._recorded_log = event_log[event_log[log_ids.case].isin(train_validation_df[log_ids.case])]
+        return result
+
+    def recorded_model_log(self):
+        """Return model-building cases with their original, unadjusted activity times."""
+        if self._recorded_log is not None:
+            return self._recorded_log
+        return self.train_validation_partition.loc[:, self._recorded_columns]
 
     def train_to_xes(self, path: Path, only_complete_events: bool = False):
         """
