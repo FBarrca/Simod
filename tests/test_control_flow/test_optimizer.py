@@ -205,3 +205,30 @@ def test_control_flow_optimizer_model_provided(entry_point, test_data):
     assert len(optimizer.evaluation_measurements) > 0
     iteration_results = pd.DataFrame(optimizer.trials).sort_values(by="loss", ascending=True)
     assert iteration_results[iteration_results["status"] == STATUS_OK].iloc[0]["output_dir"] == result.output_dir
+
+
+def test_thresholds_share_only_models_with_identical_mining_settings(tmp_path, monkeypatch):
+    from dataclasses import replace
+    from unittest.mock import Mock
+
+    model = BPSModel()
+    log = Mock(process_name="test")
+    settings = ControlFlowSettings.from_dict(dict(discover_branch_rules=True, f_score=[0.5, 1.0]))
+    optimizer = ControlFlowOptimizer(log, model, settings, tmp_path)
+    calls = []
+
+    def discover(source, destination, params):
+        calls.append(params.epsilon)
+        destination.write_text(str(params.epsilon))
+
+    monkeypatch.setattr("simod.control_flow.optimizer.discover_process_model", discover)
+    first = HyperoptIterationParams.from_hyperopt_dict(
+        {"epsilon": 0.2, "eta": 0.4, "prioritize_parallelism": False, "gateway_probabilities_method": "discovery"},
+        settings.optimization_metric, settings.mining_algorithm, tmp_path, None, "test"
+    )
+    for i, (epsilon, cutoff) in enumerate([(0.2, 0.7), (0.2, 0.9), (0.8, 0.9)]):
+        folder = tmp_path / str(i)
+        folder.mkdir()
+        path = optimizer._discover_process_model(replace(first, output_dir=folder, epsilon=epsilon, f_score=cutoff))
+        assert path.parent == folder and path.read_text() == str(epsilon)
+    assert calls == [0.2, 0.8]

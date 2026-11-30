@@ -82,3 +82,17 @@ def test_cases_still_open_at_validation_boundary_are_purged():
     assert len(fit_gateway(rows, ["left", "right"], True, 0.7, case_windows=windows, diagnostics=report)) == 2
     assert report[0]["training_cases"] == 69
     assert report[0]["purged_cases"] == 1
+
+
+@pytest.mark.parametrize("fixture", ["xor_5", "or_2", "or_8"])
+def test_sweep_matches_independent_cutoffs(entry_point, fixture):
+    from simod.branch_rules.discovery import fit_branch_rule_sweep
+
+    assets = entry_point / "branch_rules"
+    graph = BPMNGraph.from_bpmn_path(assets / f"{fixture.split('_')[0]}.bpmn")
+    log = pd.read_csv(assets / f"{fixture}.csv.gz")
+    candidates = fit_branch_rule_sweep(graph, log, IDS)
+    for cutoff in (0.7, 1.0):
+        assert [rule for rule, limit in candidates if cutoff <= limit] == discover_branch_rules(
+            graph, log, IDS, f_score=cutoff
+        )

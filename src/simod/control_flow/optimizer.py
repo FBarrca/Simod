@@ -1,5 +1,7 @@
+import hashlib
 import json
 import shutil
+from copy import deepcopy
 from pathlib import Path
 from typing import List, Optional, Tuple
 
@@ -11,7 +13,7 @@ from pix_framework.discovery.gateway_probabilities import (
     GatewayProbabilitiesDiscoveryMethod,
     compute_gateway_probabilities,
 )
-from simod.branch_rules.discovery import discover_branch_rules, map_branch_rules_to_flows
+from simod.branch_rules.discovery import discover_branch_rules, fit_branch_rule_sweep, map_branch_rules_to_flows
 from simod.branch_rules.types import BranchRules
 from pix_framework.filesystem.file_manager import create_folder, get_random_folder_id, remove_asset
 from pix_framework.io.bpm_graph import BPMNGraph
@@ -110,6 +112,10 @@ class ControlFlowOptimizer:
                 "f_score"
             ]
         )
+        self._discovered_graphs = {}
+        self._gateway_probabilities = {}
+        self._rule_fits = {}
+        self._policy_evaluations = {}
         self.trials = []
         self.iteration_index = 0
 
@@ -206,6 +212,10 @@ class ControlFlowOptimizer:
         """
         # Define search space
         self.iteration_index = 0
+        self._discovered_graphs.clear()
+        self._gateway_probabilities.clear()
+        self._rule_fits.clear()
+        self._policy_evaluations.clear()
         search_space = self._define_search_space(settings=self.settings)
 
         with simulation_workers(self.settings.num_evaluations_per_iteration):
@@ -316,14 +326,29 @@ class ControlFlowOptimizer:
     def _discover_process_model(self, params: HyperoptIterationParams) -> Path:
         print_step(f"Discovering Process Model with {params.mining_algorithm.value}")
         output_model_path = get_process_model_path(params.output_dir, self.event_log.process_name)
+        key = (params.mining_algorithm, params.epsilon, params.eta, params.replace_or_joins, params.prioritize_parallelism)
+        if self._sweeping_f_score() and key in self._discovered_graphs:
+            shutil.copyfile(self._discovered_graphs[key], output_model_path)
+            return output_model_path
         if params.mining_algorithm is ProcessModelDiscoveryAlgorithm.SPLIT_MINER_V1:
             discover_process_model(self._xes_train_only_end_log_path, output_model_path, params)
         else:
             discover_process_model(self._xes_train_both_timestamps_log_path, output_model_path, params)
+        if self._sweeping_f_score():
+            self._discovered_graphs[key] = output_model_path
         return output_model_path
 
     def _discover_branch_rules(self, process_model: Path, params: HyperoptIterationParams) -> List[BranchRules]:
         print_step(f"Discovering branch rules with f_score {params.f_score}")
+        if self._sweeping_f_score():
+            graph_key = hashlib.sha256(process_model.read_bytes()).digest()
+            if graph_key not in self._rule_fits:
+                self._rule_fits[graph_key] = fit_branch_rule_sweep(
+                    BPMNGraph.from_bpmn_path(process_model), self.event_log.train_partition, self.event_log.log_ids,
+                    allowed_attributes=self.initial_bps_model.branch_attribute_names(),
+                )
+            cutoff = 0.7 if params.f_score is None else params.f_score
+            return [rule for rule, limit in self._rule_fits[graph_key] if cutoff <= limit]
         bpmn_graph = BPMNGraph.from_bpmn_path(process_model)
         return discover_branch_rules(
             bpmn_graph,
@@ -336,19 +361,48 @@ class ControlFlowOptimizer:
     def _discover_gateway_probabilities(
         self, process_model: Path, gateway_probabilities_method: GatewayProbabilitiesDiscoveryMethod
     ) -> List[GatewayProbabilities]:
+        key = None
+        if self._sweeping_f_score():
+            key = (hashlib.sha256(process_model.read_bytes()).digest(), gateway_probabilities_method)
+            if key in self._gateway_probabilities:
+                return deepcopy(self._gateway_probabilities[key])
         print_step(f"Computing gateway probabilities with {gateway_probabilities_method}")
         bpmn_graph = BPMNGraph.from_bpmn_path(process_model)
-        return compute_gateway_probabilities(
+        probabilities = compute_gateway_probabilities(
             event_log=self.event_log.train_partition,
             log_ids=self.event_log.log_ids,
             bpmn_graph=bpmn_graph,
             discovery_method=gateway_probabilities_method,
         )
 
+        if key is not None:
+            # Attaching rule IDs mutates paths for the current trial.
+            self._gateway_probabilities[key] = deepcopy(probabilities)
+        return probabilities
+
+    def _sweeping_f_score(self):
+        return self.settings.discover_branch_rules and isinstance(self.settings.f_score, (tuple, list))
+
     def _simulate_bps_model(self, bps_model: BPSModel, output_dir: Path) -> List[dict]:
         bps_model.replace_activity_names_with_ids()
 
         json_parameters_path = bps_model.to_json(output_dir, self.event_log.process_name)
+        policy_key = None
+        if self._sweeping_f_score():
+            parameters = json.loads(json_parameters_path.read_text())
+            parameters.pop("process_model", None)  # Hash the BPMN content independently of the trial directory.
+            policy_key = (
+                hashlib.sha256(bps_model.process_model.read_bytes()).digest(),
+                hashlib.sha256(json.dumps(parameters).encode()).digest(),
+            )
+            if policy_key in self._policy_evaluations:
+                previous_dir, measures = self._policy_evaluations[policy_key]
+                for source in previous_dir.glob("simulated_log_*.csv"):
+                    shutil.copyfile(source, output_dir / source.name)
+                warnings = previous_dir / "simulation_warnings.txt"
+                if warnings.exists():
+                    shutil.copyfile(warnings, output_dir / warnings.name)
+                return measures
         evaluation_measures = simulate_and_evaluate(
             process_model_path=bps_model.process_model,
             parameters_path=json_parameters_path,
@@ -361,4 +415,6 @@ class ControlFlowOptimizer:
             num_simulations=self.settings.num_evaluations_per_iteration,
         )
 
+        if policy_key is not None and all(np.isfinite(m["distance"]) and m["distance"] >= 0 for m in evaluation_measures):
+            self._policy_evaluations[policy_key] = (output_dir, evaluation_measures)
         return evaluation_measures

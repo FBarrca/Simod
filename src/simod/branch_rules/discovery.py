@@ -57,6 +57,28 @@ def discover_branch_rules(
     return rules
 
 
+def fit_branch_rule_sweep(bpmn_graph, log, log_ids, *, allowed_attributes=None):
+    """Fit once and attach the greatest acceptable cutoff to each executable rule."""
+    diagnostics = []
+    rules = discover_branch_rules(
+        bpmn_graph, log, log_ids, f_score=0.0, allowed_attributes=allowed_attributes, diagnostics=diagnostics
+    )
+    limits = {}
+    for gateway in diagnostics:
+        flows = gateway.get("exported_flows", [])
+        if not flows:
+            continue
+        scores = {}
+        for flow in flows:
+            evidence = gateway["flows"][flow]
+            scores[flow] = float("inf") if evidence.get("pattern") == "always observed" else evidence["f1"]
+        # XOR rules are accepted as a complete partition. OR branches qualify independently.
+        if gateway["type"] == "XOR":
+            scores = dict.fromkeys(flows, min(scores.values()))
+        limits.update(scores)
+    return [(rule, limits[rule.id]) for rule in rules]
+
+
 def map_branch_rules_to_flows(gateway_probabilities: List[GatewayProbabilities], branch_rules: List[BranchRules]):
     condition_lookup = {rule.id: rule for rule in branch_rules}
 
