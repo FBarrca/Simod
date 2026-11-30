@@ -91,6 +91,12 @@ class BPSModel:
     branch_rules: Optional[List[BranchRules]] = None
     calendar_granularity: Optional[int] = None
 
+    def branch_attribute_names(self):
+        """Attributes available to gateway conditions in the serialized simulation."""
+        names = {a.name for a in (self.case_attributes or []) + (self.global_attributes or [])}
+        names.update(a.name for event in self.event_attributes or [] for a in event.attributes)
+        return names
+
     def to_prosimos_format(self) -> dict:
         """
         Converts the BPS model into a dictionary format compatible with the Prosimos simulation engine.

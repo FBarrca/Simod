@@ -163,6 +163,9 @@ class Simod:
             )
         runtimes.stop(RuntimeMeter.INITIAL_MODEL)
 
+        if self._settings.control_flow.discover_branch_rules:
+            self._fit_simulation_attributes(self._event_log.train_partition, runtimes)
+
         # --- Control-Flow Optimization --- #
         print_section("Optimizing control-flow parameters")
         runtimes.start(RuntimeMeter.CONTROL_FLOW_MODEL)
@@ -172,19 +175,10 @@ class Simod:
         self._best_bps_model.branch_rules = self._control_flow_optimizer.best_bps_model.branch_rules
         runtimes.stop(RuntimeMeter.CONTROL_FLOW_MODEL)
 
-        # --- Data Attributes --- #
-        if (self._settings.common.discover_data_attributes or
-                self._settings.resource_model.discover_prioritization_rules):
-            print_section("Discovering data attributes")
-            runtimes.start(RuntimeMeter.DATA_ATTRIBUTES_MODEL)
-            global_attributes, case_attributes, event_attributes = discover_data_attributes(
-                self._event_log.train_validation_partition,
-                self._event_log.log_ids,
-            )
-            self._best_bps_model.global_attributes = global_attributes
-            self._best_bps_model.case_attributes = case_attributes
-            self._best_bps_model.event_attributes = event_attributes
-            runtimes.stop(RuntimeMeter.DATA_ATTRIBUTES_MODEL)
+        if not self._settings.control_flow.discover_branch_rules and (
+            self._settings.common.discover_data_attributes or self._settings.resource_model.discover_prioritization_rules
+        ):
+            self._fit_simulation_attributes(self._event_log.train_validation_partition, runtimes)
 
         # --- Case Arrival Optimization --- #
         if self._discover_inter_arrival_times:
@@ -256,12 +250,17 @@ class Simod:
         #  Branch Rules
         if self._settings.control_flow.discover_branch_rules:
             print_section("Discovering branch conditions")
+            rule_diagnostics = []
             self.final_bps_model.branch_rules = discover_branch_rules(
                 best_bpmn_graph,
                 self._event_log.train_validation_partition,
                 self._event_log.log_ids,
-                f_score=best_control_flow_params.f_score
+                f_score=best_control_flow_params.f_score,
+                allowed_attributes=self.final_bps_model.branch_attribute_names(),
+                diagnostics=rule_diagnostics,
             )
+            with (self._best_result_dir / "branch_rule_validation.json").open("w") as stream:
+                json.dump(rule_diagnostics, stream, indent=2, allow_nan=False)
             self.final_bps_model.gateway_probabilities = \
                 map_branch_rules_to_flows(self.final_bps_model.gateway_probabilities, self.final_bps_model.branch_rules)
         # Case arrival model
@@ -347,6 +346,15 @@ class Simod:
 
         # --- Add BPMN diagram to the model --- #
         add_bpmn_diagram_to_model(self.final_bps_model.process_model)
+
+    def _fit_simulation_attributes(self, log, runtimes):
+        print_section("Discovering data attributes")
+        runtimes.start(RuntimeMeter.DATA_ATTRIBUTES_MODEL)
+        model = self._best_bps_model
+        model.global_attributes, model.case_attributes, model.event_attributes = discover_data_attributes(
+            log, self._event_log.log_ids
+        )
+        runtimes.stop(RuntimeMeter.DATA_ATTRIBUTES_MODEL)
 
     def _optimize_control_flow(self) -> ControlFlowHyperoptIterationParams:
         """

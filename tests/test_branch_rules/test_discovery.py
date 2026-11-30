@@ -1,94 +1,84 @@
-import os
-import glob
-import pprint
+from copy import deepcopy
 
-import pytest
+import numpy as np
 import pandas as pd
-from pathlib import Path
-from pix_framework.io.event_log import EventLogIDs
-from simod.branch_rules.discovery import discover_branch_rules
+import pytest
 from pix_framework.io.bpm_graph import BPMNGraph
+from pix_framework.io.event_log import PROSIMOS_LOG_IDS as IDS
+from prosimos.branch_condition_parser import BranchConditionParser
+from sklearn.metrics import f1_score
 
-LOG_IDS = EventLogIDs(case="case_id",
-                      activity="activity",
-                      start_time="start_time",
-                      end_time="end_time",
-                      resource="resource"
-                      )
-
-ASSET_DIR = "branch_rules"
-XOR_BPMN = "xor.bpmn"
-OR_BPMN = "or.bpmn"
-XOR_LOG_PATHS = "xor_*.csv.gz"
-OR_LOG_PATHS = "or_8.csv.gz"
-
-# total_branch_rules -> How many branches should get rules
-# rules_per_branch -> how many single rules should be on that branch (exact number or range)
-xor_expected_conditions = {
-    "xor_1.csv.gz": {"total_branch_rules": 15, "rules_per_branch": 1},  # Categorical equal probs
-    "xor_2.csv.gz": {"total_branch_rules": 3, "rules_per_branch": 1},  # Categorical unbalanced
-    "xor_3.csv.gz": {"total_branch_rules": 15, "rules_per_branch": 1},  # Categorical with different probs
-    "xor_5.csv.gz": {"total_branch_rules": 15, "rules_per_branch": (1, 3)},  # Numerical intervals
-    "xor_6.csv.gz": {"total_branch_rules": 15, "rules_per_branch": (1, 2)},  # Conditions
-    "xor_7.csv.gz": {"total_branch_rules": 15, "rules_per_branch": (1, 3)},  # Complex AND and OR conditions
-}
-
-or_expected_conditions = {
-    "or_1.csv.gz": {"total_branch_rules": 15, "rules_per_branch": 1},  # Categorical equal probs 1 flow only
-    "or_2.csv.gz": {"total_branch_rules": 15, "rules_per_branch": (1, 2)},  # Categorical equal probs 2 flow2
-    "or_3.csv.gz": {"total_branch_rules": 15, "rules_per_branch": 1},  # Categorical equal probs all flows (warning)
-    "or_4.csv.gz": {"total_branch_rules": 3, "rules_per_branch": 1},  # Categorical unbalanced 1 flow only (warning)
-    "or_5.csv.gz": {"total_branch_rules": 6, "rules_per_branch": 1},  # Categorical unbalanced 2 flows (warning)
-    "or_6.csv.gz": {"total_branch_rules": 15, "rules_per_branch": (1, 3)},  # Categorical unbalanced all flows (warning)
-    "or_7.csv.gz": {"total_branch_rules": 15, "rules_per_branch": (1, 2)},  # Numerical with AND operator
-    "or_8.csv.gz": {"total_branch_rules": 15, "rules_per_branch": 1},  # Numerical with full range
-}
+from simod.branch_rules.discovery import discover_branch_rules
+from simod.branch_rules.replay import gateway_observations
+from simod.branch_rules.sparse import fit_gateway
 
 
-@pytest.fixture(scope="module")
-def xor_log_files(entry_point):
-    """Fixture to generate full paths for XOR branch condition log files."""
-    xor_log_pattern = os.path.join(entry_point, ASSET_DIR, XOR_LOG_PATHS)
-    files = glob.glob(xor_log_pattern)
-    return [(file, xor_expected_conditions[os.path.basename(file)]) for file in files]
+@pytest.mark.parametrize("fixture", ["xor_1", "xor_3", "xor_5", "xor_6", "xor_7", "or_2", "or_7", "or_8"])
+def test_exported_rules_predict_later_cases(entry_point, fixture):
+    assets = entry_point / "branch_rules"
+    graph = BPMNGraph.from_bpmn_path(assets / f"{fixture.split('_')[0]}.bpmn")
+    log = pd.read_csv(assets / f"{fixture}.csv.gz")
+    cases = pd.to_datetime(log[IDS.start_time], utc=True, format="mixed").groupby(log[IDS.case]).min().sort_values()
+    train = log[IDS.case].isin(cases.index[: int(0.8 * len(cases))])
+    diagnostics = []
+    rules = discover_branch_rules(graph, log[train], IDS, diagnostics=diagnostics)
+    exported = {f: m for g in diagnostics for f, m in g.get("flows", {}).items() if "when_any" in m}
+    assert set(exported) == {r.id for r in rules}
+    assert all(m["target"] for m in exported.values())
+    # A full XOR gateway can abstain on the overlapping numeric ranges.
+    assert len(rules) >= (5 if fixture == "xor_5" else 10)
+    if fixture == "or_8":
+        assert all(r.rules == [[]] for r in rules)
+    lookup = BranchConditionParser([r.to_dict() for r in rules]).parse()
+    scores = []
+    for gateway, rows in gateway_observations(graph, log[~train], IDS).items():
+        for flow in graph.element_info[gateway].outgoing_flows:
+            rule = lookup.get_branch_condition_by_id(flow)
+            if rule:
+                scores.append(f1_score([flow in row[2] for row in rows], [rule.is_true(row[1]) for row in rows]))
+    assert np.mean(scores) > 0.9
 
 
-@pytest.fixture(scope="module")
-def or_log_files(entry_point):
-    or_log_pattern = os.path.join(entry_point, ASSET_DIR, OR_LOG_PATHS)
-    files = glob.glob(or_log_pattern)
-    return [(file, or_expected_conditions[os.path.basename(file)]) for file in files]
+def test_replay_ignores_future_outcomes_and_identifiers(entry_point):
+    assets = entry_point / "branch_rules"
+    graph = BPMNGraph.from_bpmn_path(assets / "xor.bpmn")
+    log = pd.read_csv(assets / "xor_1.csv.gz")
+    # The attribute exists only on the outcome activity after the first decision.
+    log["later_label"] = log[IDS.activity].where(log[IDS.activity].str.fullmatch("A[1-5]"))
+    rows = next(iter(gateway_observations(graph, log, IDS).values()))
+    assert all("later_label" not in attributes for _, attributes, _ in rows)
+    assert all(IDS.case not in attributes for _, attributes, _ in rows)
+    assert not graph.gateway_states
 
 
-def assert_branch_rules(bpmn_graph, log, log_ids, expected_conditions):
-    branch_rules = discover_branch_rules(bpmn_graph, log, log_ids)
-
-    assert len(branch_rules) == expected_conditions["total_branch_rules"], \
-        f"Expected {expected_conditions['total_branch_rules']} BranchRules, found {len(branch_rules)}"
-
-    for branch_rule in branch_rules:
-        rule_count = len(branch_rule.rules)
-
-        if isinstance(expected_conditions["rules_per_branch"], tuple):
-            min_rules, max_rules = expected_conditions["rules_per_branch"]
-            assert min_rules <= rule_count <= max_rules, \
-                f"Expected between {min_rules} and {max_rules} rules, found {rule_count}"
-        else:
-            assert rule_count == expected_conditions["rules_per_branch"], \
-                f"Expected {expected_conditions['rules_per_branch']} rules, found {rule_count}"
-
-
-def test_discover_xor_branch_rules(entry_point, xor_log_files):
-    bpmn_path = os.path.join(entry_point, ASSET_DIR, XOR_BPMN)
-    for log_path, expected_conditions in xor_log_files:
-        log = pd.read_csv(log_path, compression="gzip")
-        bpmn_graph = BPMNGraph.from_bpmn_path(Path(bpmn_path))
-        assert_branch_rules(bpmn_graph, log, LOG_IDS, expected_conditions)
+def test_repeated_visits_drift_noise_and_sparse_interaction():
+    rng = np.random.default_rng(42)
+    rows = []
+    for case in range(600):
+        a, b = rng.integers(0, 2, size=2)
+        flow = "yes" if a != b else "no"
+        rows.append((case, {"a": a, "b": b, "customer_id": case}, (flow,)))
+    flows = ["yes", "no"]
+    audit = []
+    rules = fit_gateway(rows, flows, True, 0.8, diagnostics=audit)
+    assert len(rules) == 2
+    assert audit[0]["validation_cases"] == 180
+    assert {a.attribute for r in rules for clause in r.rules for a in clause} == {"a", "b"}
+    assert fit_gateway(rows[:12] * 100, flows, True, 0.8) == []
+    drift = deepcopy(rows)
+    for i in range(420, len(rows)):
+        case, attrs, outcome = rows[i]
+        drift[i] = case, attrs, ("no" if outcome == ("yes",) else "yes",)
+    assert fit_gateway(drift, flows, True, 0.8) == []
+    random_routes = [(case, attrs, (rng.choice(flows),)) for case, attrs, _ in rows]
+    assert fit_gateway(random_routes, flows, True, 0.7) == []
+    assert fit_gateway([(case, attrs, ("yes",)) for case, attrs, _ in rows], flows, True, 0.7) == []
 
 
-def test_discover_or_branch_rules(entry_point, or_log_files):
-    bpmn_path = os.path.join(entry_point, ASSET_DIR, OR_BPMN)
-    for log_path, expected_conditions in or_log_files:
-        log = pd.read_csv(log_path, compression="gzip")
-        bpmn_graph = BPMNGraph.from_bpmn_path(Path(bpmn_path))
-        assert_branch_rules(bpmn_graph, log, LOG_IDS, expected_conditions)
+def test_cases_still_open_at_validation_boundary_are_purged():
+    rows = [(i, {"x": i % 2}, ("left" if i % 2 else "right",)) for i in range(100)]
+    windows = {i: (i, i + (50 if i == 30 else 0)) for i in range(100)}
+    report = []
+    assert len(fit_gateway(rows, ["left", "right"], True, 0.7, case_windows=windows, diagnostics=report)) == 2
+    assert report[0]["training_cases"] == 69
+    assert report[0]["purged_cases"] == 1

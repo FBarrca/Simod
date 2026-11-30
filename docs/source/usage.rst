@@ -50,6 +50,31 @@ log is specified in the configuration file. Here are some configuration examples
 - Complete configuration example with all the possible
   parameters (`complete config <_static/complete_configuration.yml>`_).
 
+Decision mining
+---------------
+
+Set ``control_flow.discover_branch_rules`` to ``true`` to learn executable conditions for
+exclusive and inclusive BPMN gateways. Simod fits the simulation attributes on the training
+partition before evaluating control-flow candidates. The rule learner uses observations
+from completed tasks within the same case. Case IDs, event metadata and attributes absent
+from the simulation model are excluded.
+
+For each gateway, the earliest 70% of participating cases provide training examples and the
+later 30% validate the exported comparisons. Training cases still open when validation begins
+are excluded from fitting. Categorical equality tests and numeric cutoffs
+form short decision trees. A regularized CART candidate and a bounded GOSDT sparse-tree search
+favor fewer leaves. ``control_flow.f_score`` specifies the minimum held-out branch F1
+(default 0.7). At least 40 distinct cases are needed. Exclusive gateways require a supported
+set of rules for all alternatives. Inclusive branches are assessed individually. Unsupported
+decisions use the existing gateway probabilities.
+
+Inspect ``best_result/branch_rule_validation.json`` alongside the exported Prosimos rules.
+The report records independent case counts for fitting and validation, observed and predicted
+positives, and precision, recall and F1 for evaluated rules. Each exported flow includes its BPMN
+target and readable conditions under ``when_any``. A probability fallback can reflect
+limited data or a relationship that did not generalize. The scores measure how reliably the
+conditions predict recorded choices. Business interpretation still requires process knowledge.
+
 Event Log Format
 ----------------
 Simod takes as input an event log in CSV format.

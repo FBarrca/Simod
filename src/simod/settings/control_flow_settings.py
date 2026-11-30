@@ -196,7 +196,7 @@ class ControlFlowSettings(BaseModel):
         discover_branch_rules = config.get("discover_branch_rules", False)
         f_score = None
         if discover_branch_rules:
-            f_score = parse_single_value_or_interval(config.get("f_score", (0.0, 1.0)))
+            f_score = parse_single_value_or_interval(config.get("f_score", 0.7))
 
         return ControlFlowSettings(
             optimization_metric=optimization_metric,

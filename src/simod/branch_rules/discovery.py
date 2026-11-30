@@ -7,16 +7,53 @@ from pix_framework.io.event_log import EventLogIDs
 from pix_framework.discovery.gateway_probabilities import GatewayProbabilities
 
 
-def discover_branch_rules(bpmn_graph, log: pd.DataFrame, log_ids: EventLogIDs, f_score=0.7) -> list[BranchRules]:
-    """
-    Discover branch_rules from a log.
-    """
-    from pix_framework.discovery.gateway_conditions.gateway_conditions import discover_gateway_conditions
+def discover_branch_rules(
+    bpmn_graph, log: pd.DataFrame, log_ids: EventLogIDs, f_score=0.7, *, allowed_attributes=None, diagnostics=None
+) -> list[BranchRules]:
+    from pix_framework.io.bpm_graph import BPMNNodeType
+    from .replay import gateway_observations
+    from .sparse import fit_gateway
 
-    rules = discover_gateway_conditions(bpmn_graph, log, log_ids, f_score_threshold=f_score)
-
-    rules = list(map(lambda x: BranchRules.from_dict(x), rules))
-
+    rules = []
+    case_windows = {}
+    observations = gateway_observations(bpmn_graph, log, log_ids, allowed_attributes, case_windows=case_windows)
+    for gateway, node in bpmn_graph.element_info.items():
+        if node.type not in (BPMNNodeType.EXCLUSIVE_GATEWAY, BPMNNodeType.INCLUSIVE_GATEWAY) or not node.is_split():
+            continue
+        rows = observations.get(gateway, [])
+        if not rows:
+            if diagnostics is not None:
+                diagnostics.append(
+                    {"gateway": gateway, "status": "probability_fallback", "reason": "no replayable decisions"}
+                )
+            continue
+        learned = fit_gateway(
+            rows,
+            node.outgoing_flows,
+            node.type == BPMNNodeType.EXCLUSIVE_GATEWAY,
+            0.7 if f_score is None else f_score,
+            gateway=gateway,
+            diagnostics=diagnostics,
+            case_windows=case_windows,
+        )
+        rules.extend(learned)
+        if diagnostics is not None:
+            info = diagnostics[-1]
+            info["gateway_name"] = node.name
+            for flow, evidence in info["flows"].items():
+                target = bpmn_graph.flow_arcs[flow][1]
+                evidence["target"] = bpmn_graph.element_info[target].name or target
+            for rule in learned:
+                # Each list item is an alternative, and comparisons within it must all hold.
+                info["flows"][rule.id]["when_any"] = [
+                    " AND ".join(
+                        f"{atom.attribute} {atom.comparison} "
+                        + (repr(atom.value) if atom.comparison in ("=", "!=") else atom.value)
+                        for atom in clause
+                    )
+                    or "always"
+                    for clause in rule.rules
+                ]
     return rules
 
 

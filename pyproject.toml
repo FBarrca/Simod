@@ -18,6 +18,8 @@ packages = [{ include = "simod", from = "src" }]
 python = ">=3.11,<3.13"
 click = "^8.4.2"
 cimba = { version = "0.10.0", extras = ["optimize"] }
+gosdt = "1.0.4"
+scikit-learn = ">=1.2.2,<1.6"
 lxml = "^6.1.1"
 matplotlib = "^3.11.1"
 networkx = "^3.6.1"
@@ -34,7 +36,7 @@ scipy = "^1.17.1"
 statistics = "^1.0.3.5"
 tqdm = "^4.70.0"
 xmltodict = "^1.0.4"
-prosimos = { git = "https://github.com/FBarrca/Prosimos.git", rev = "6646a664de78b75a157ffe405b50c51d9a44a102" }
+prosimos = { git = "https://github.com/FBarrca/Prosimos.git", rev = "4aba0cfd10ef136fbfe08b925c4f53fc0e5da7e1" }
 extraneous-activity-delays = "^2.3.0"
 openxes-cli-py = "^0.1.15"
 pix-framework = "^0.15.0"

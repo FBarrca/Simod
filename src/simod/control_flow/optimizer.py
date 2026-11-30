@@ -238,9 +238,13 @@ class ControlFlowOptimizer:
         shutil.copyfile(
             get_simulation_parameters_path(best_result["output_dir"], self.event_log.process_name), best_parameters_path
         )
+        with best_parameters_path.open() as stream:
+            fitted = json.load(stream)
+        if "branch_rules" in fitted:
+            self.best_bps_model.branch_rules = [BranchRules.from_dict(r) for r in fitted["branch_rules"]]
         self.best_bps_model.gateway_probabilities = [
             GatewayProbabilities.from_dict(gateway_probabilities)
-            for gateway_probabilities in json.load(open(best_parameters_path, "r"))["gateway_branching_probabilities"]
+            for gateway_probabilities in fitted["gateway_branching_probabilities"]
         ]
 
         # Save evaluation measurements
@@ -260,7 +264,7 @@ class ControlFlowOptimizer:
                     space[key] = [str(option) for option in value] if isinstance(value, list) else str(value)
             elif settings.mining_algorithm == ProcessModelDiscoveryAlgorithm.SPLIT_MINER_V2:
                 space["epsilon"] = settings.epsilon
-        if settings.discover_branch_rules and settings.f_score:
+        if settings.discover_branch_rules and settings.f_score is not None:
             space["f_score"] = settings.f_score
         return space
 
@@ -325,7 +329,8 @@ class ControlFlowOptimizer:
             bpmn_graph,
             self.event_log.train_partition,
             self.event_log.log_ids,
-            f_score=params.f_score
+            f_score=params.f_score,
+            allowed_attributes=self.initial_bps_model.branch_attribute_names(),
         )
 
     def _discover_gateway_probabilities(
