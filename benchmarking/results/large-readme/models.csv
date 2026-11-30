@@ -1,0 +1,15 @@
+config,version,gateways,branch_rules,timers
+One-shot,base,2,0,4
+One-shot,fork,2,0,4
+Provided BPMN,base,3,0,4
+Provided BPMN,fork,3,0,4
+Basic,base,2,0,4
+Basic,fork,2,0,4
+Fuzzy calendars,base,2,0,0
+Fuzzy calendars,fork,2,0,0
+Data-aware,base,2,0,4
+Data-aware,fork,2,0,4
+With evaluation,base,2,0,4
+With evaluation,fork,2,0,4
+Complete,base,3,0,4
+Complete,fork,3,0,4

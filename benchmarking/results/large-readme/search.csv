@@ -1,0 +1,43 @@
+config,version,stage,candidates,successful_measurements,best_mean_distance
+One-shot,base,arrival_model,1,1,77.12615384615387
+One-shot,base,control_flow,1,1,0.0328278620229961
+One-shot,base,resource_model,1,1,0.2519160883361862
+One-shot,fork,arrival_model,1,1,101.08346153846156
+One-shot,fork,control_flow,1,1,0.0387486965589155
+One-shot,fork,resource_model,1,1,0.232027865210971
+Provided BPMN,base,arrival_model,5,15,78.51576923076924
+Provided BPMN,base,control_flow,1,3,0.028234084122197533
+Provided BPMN,base,resource_model,20,60,0.13752199931590084
+Provided BPMN,fork,arrival_model,5,15,89.96602564102567
+Provided BPMN,fork,control_flow,1,3,0.029367360919262703
+Provided BPMN,fork,resource_model,20,60,0.13202909526290652
+Basic,base,arrival_model,5,15,78.40500000000003
+Basic,base,control_flow,20,60,0.024482238789663532
+Basic,base,resource_model,20,60,0.16886211022615025
+Basic,fork,arrival_model,5,15,89.96602564102567
+Basic,fork,control_flow,20,60,0.022568184847201165
+Basic,fork,resource_model,20,60,0.19055020754539007
+Fuzzy calendars,base,arrival_model,5,15,76.17038461538463
+Fuzzy calendars,base,control_flow,20,60,0.021785690602582532
+Fuzzy calendars,base,resource_model,10,30,0.204706462092809
+Fuzzy calendars,fork,arrival_model,5,15,89.96602564102567
+Fuzzy calendars,fork,control_flow,20,60,0.021074672337517534
+Fuzzy calendars,fork,resource_model,10,30,0.15992876070414677
+Data-aware,base,arrival_model,5,15,73.2546153846154
+Data-aware,base,control_flow,20,60,0.0237644354270355
+Data-aware,base,resource_model,20,60,0.1887876796197809
+Data-aware,fork,arrival_model,5,15,89.82012820512823
+Data-aware,fork,control_flow,10,30,0.0210881307942708
+Data-aware,fork,resource_model,20,60,0.17383795004792757
+With evaluation,base,arrival_model,5,15,70.45038461538465
+With evaluation,base,control_flow,20,60,0.022256261063527665
+With evaluation,base,resource_model,20,60,0.16409777800993267
+With evaluation,fork,arrival_model,5,15,89.96602564102567
+With evaluation,fork,control_flow,20,60,0.022618821420055935
+With evaluation,fork,resource_model,20,60,0.1726799741214371
+Complete,base,arrival_model,5,15,74.97769230769232
+Complete,base,control_flow,20,60,0.038382531842838734
+Complete,base,resource_model,20,60,0.27838931991295984
+Complete,fork,arrival_model,5,15,89.82012820512823
+Complete,fork,control_flow,20,60,0.03734578549167553
+Complete,fork,resource_model,20,60,0.2600051888690302

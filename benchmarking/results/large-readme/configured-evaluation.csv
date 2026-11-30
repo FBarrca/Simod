@@ -1,0 +1,281 @@
+run_num,metric,distance,config,version
+0,three_gram_distance,0.1819209791140082,With evaluation,base
+0,two_gram_distance,0.1170482511745842,With evaluation,base
+0,absolute_event_distribution,2070.189847461293,With evaluation,base
+0,relative_event_distribution,5.01895514093586,With evaluation,base
+0,circadian_event_distribution,0.3038578169863402,With evaluation,base
+0,arrival_event_distribution,2075.0012307692305,With evaluation,base
+0,cycle_time_distribution,12.399384615384616,With evaluation,base
+1,three_gram_distance,0.1848510071583153,With evaluation,base
+1,two_gram_distance,0.1239873063281687,With evaluation,base
+1,absolute_event_distribution,2071.279163248976,With evaluation,base
+1,relative_event_distribution,4.979166836675589,With evaluation,base
+1,circadian_event_distribution,0.3172690782795623,With evaluation,base
+1,arrival_event_distribution,2074.990769230769,With evaluation,base
+1,cycle_time_distribution,12.44923076923077,With evaluation,base
+2,three_gram_distance,0.1892134681927069,With evaluation,base
+2,two_gram_distance,0.1259046482130866,With evaluation,base
+2,absolute_event_distribution,2063.210407457467,With evaluation,base
+2,relative_event_distribution,5.090021020194768,With evaluation,base
+2,circadian_event_distribution,0.3235114485506066,With evaluation,base
+2,arrival_event_distribution,2075.088,With evaluation,base
+2,cycle_time_distribution,12.611076923076922,With evaluation,base
+3,three_gram_distance,0.1886228539169129,With evaluation,base
+3,two_gram_distance,0.1230316792614376,With evaluation,base
+3,absolute_event_distribution,2074.2149748280717,With evaluation,base
+3,relative_event_distribution,4.987334550057868,With evaluation,base
+3,circadian_event_distribution,0.3345711000899464,With evaluation,base
+3,arrival_event_distribution,2071.768923076923,With evaluation,base
+3,cycle_time_distribution,12.744,With evaluation,base
+4,three_gram_distance,0.1857718031477722,With evaluation,base
+4,two_gram_distance,0.1238667313360444,With evaluation,base
+4,absolute_event_distribution,2063.886673322855,With evaluation,base
+4,relative_event_distribution,5.050185745819554,With evaluation,base
+4,circadian_event_distribution,0.3280694240844732,With evaluation,base
+4,arrival_event_distribution,2072.0812307692304,With evaluation,base
+4,cycle_time_distribution,12.73476923076923,With evaluation,base
+5,three_gram_distance,0.1834236870988126,With evaluation,base
+5,two_gram_distance,0.1194018719468993,With evaluation,base
+5,absolute_event_distribution,2084.6872015975696,With evaluation,base
+5,relative_event_distribution,5.021157909567622,With evaluation,base
+5,circadian_event_distribution,0.3614806169704616,With evaluation,base
+5,arrival_event_distribution,2086.188615384616,With evaluation,base
+5,cycle_time_distribution,12.759692307692308,With evaluation,base
+6,three_gram_distance,0.1852640686878099,With evaluation,base
+6,two_gram_distance,0.1267957759617896,With evaluation,base
+6,absolute_event_distribution,2094.340095056202,With evaluation,base
+6,relative_event_distribution,4.923543116130869,With evaluation,base
+6,circadian_event_distribution,0.3284626970851953,With evaluation,base
+6,arrival_event_distribution,2098.366769230769,With evaluation,base
+6,cycle_time_distribution,12.528,With evaluation,base
+7,three_gram_distance,0.1811683346078398,With evaluation,base
+7,two_gram_distance,0.1201028814254296,With evaluation,base
+7,absolute_event_distribution,2079.273013337426,With evaluation,base
+7,relative_event_distribution,5.303947970866695,With evaluation,base
+7,circadian_event_distribution,0.3167452836056992,With evaluation,base
+7,arrival_event_distribution,2082.0612307692304,With evaluation,base
+7,cycle_time_distribution,12.915076923076924,With evaluation,base
+8,three_gram_distance,0.1816670545599627,With evaluation,base
+8,two_gram_distance,0.1189100533045066,With evaluation,base
+8,absolute_event_distribution,2092.8775768727023,With evaluation,base
+8,relative_event_distribution,5.23165830281338,With evaluation,base
+8,circadian_event_distribution,0.3219859206839684,With evaluation,base
+8,arrival_event_distribution,2097.8584615384616,With evaluation,base
+8,cycle_time_distribution,12.697538461538462,With evaluation,base
+9,three_gram_distance,0.1860867827766492,With evaluation,base
+9,two_gram_distance,0.1264423615519623,With evaluation,base
+9,absolute_event_distribution,2055.0193906496725,With evaluation,base
+9,relative_event_distribution,5.019215219109954,With evaluation,base
+9,circadian_event_distribution,0.3087852059229862,With evaluation,base
+9,arrival_event_distribution,2064.128,With evaluation,base
+9,cycle_time_distribution,12.839999999999998,With evaluation,base
+0,three_gram_distance,0.1934946898824782,With evaluation,fork
+0,two_gram_distance,0.1294657856422891,With evaluation,fork
+0,absolute_event_distribution,2071.4400585975604,With evaluation,fork
+0,relative_event_distribution,5.330877443077677,With evaluation,fork
+0,circadian_event_distribution,0.3083886760862597,With evaluation,fork
+0,arrival_event_distribution,2076.331692307692,With evaluation,fork
+0,cycle_time_distribution,13.163076923076924,With evaluation,fork
+1,three_gram_distance,0.1877017269490566,With evaluation,fork
+1,two_gram_distance,0.1215908666940267,With evaluation,fork
+1,absolute_event_distribution,2078.6075814582337,With evaluation,fork
+1,relative_event_distribution,4.82347370838867,With evaluation,fork
+1,circadian_event_distribution,0.3102925091742016,With evaluation,fork
+1,arrival_event_distribution,2078.3953846153845,With evaluation,fork
+1,cycle_time_distribution,12.508,With evaluation,fork
+2,three_gram_distance,0.1852504823365045,With evaluation,fork
+2,two_gram_distance,0.1231165149932865,With evaluation,fork
+2,absolute_event_distribution,2087.898939224538,With evaluation,fork
+2,relative_event_distribution,4.935781586376453,With evaluation,fork
+2,circadian_event_distribution,0.2940438403595813,With evaluation,fork
+2,arrival_event_distribution,2091.9083076923075,With evaluation,fork
+2,cycle_time_distribution,12.378153846153843,With evaluation,fork
+3,three_gram_distance,0.1995266035471396,With evaluation,fork
+3,two_gram_distance,0.1335526807746953,With evaluation,fork
+3,absolute_event_distribution,2072.7451939528837,With evaluation,fork
+3,relative_event_distribution,5.026760376869994,With evaluation,fork
+3,circadian_event_distribution,0.2928826292109781,With evaluation,fork
+3,arrival_event_distribution,2073.30123076923,With evaluation,fork
+3,cycle_time_distribution,12.53846153846154,With evaluation,fork
+4,three_gram_distance,0.1977634294082407,With evaluation,fork
+4,two_gram_distance,0.1327810120913569,With evaluation,fork
+4,absolute_event_distribution,2074.545019529317,With evaluation,fork
+4,relative_event_distribution,5.040689602001415,With evaluation,fork
+4,circadian_event_distribution,0.2984935862483135,With evaluation,fork
+4,arrival_event_distribution,2077.8212307692306,With evaluation,fork
+4,cycle_time_distribution,12.815076923076925,With evaluation,fork
+5,three_gram_distance,0.1896511589238801,With evaluation,fork
+5,two_gram_distance,0.1262816449796801,With evaluation,fork
+5,absolute_event_distribution,2100.788069711646,With evaluation,fork
+5,relative_event_distribution,4.949387218394318,With evaluation,fork
+5,circadian_event_distribution,0.2996223980328765,With evaluation,fork
+5,arrival_event_distribution,2098.992,With evaluation,fork
+5,cycle_time_distribution,12.444307692307692,With evaluation,fork
+6,three_gram_distance,0.1850286246837971,With evaluation,fork
+6,two_gram_distance,0.1251026349182653,With evaluation,fork
+6,absolute_event_distribution,2060.711386839946,With evaluation,fork
+6,relative_event_distribution,5.343890030826247,With evaluation,fork
+6,circadian_event_distribution,0.2981706192866699,With evaluation,fork
+6,arrival_event_distribution,2068.3603076923077,With evaluation,fork
+6,cycle_time_distribution,13.14646153846154,With evaluation,fork
+7,three_gram_distance,0.1866236959266396,With evaluation,fork
+7,two_gram_distance,0.1227279499404052,With evaluation,fork
+7,absolute_event_distribution,2084.320229926216,With evaluation,fork
+7,relative_event_distribution,4.998384673070128,With evaluation,fork
+7,circadian_event_distribution,0.3044375399913189,With evaluation,fork
+7,arrival_event_distribution,2086.724307692308,With evaluation,fork
+7,cycle_time_distribution,12.591692307692307,With evaluation,fork
+8,three_gram_distance,0.1863374704688384,With evaluation,fork
+8,two_gram_distance,0.1262918330037682,With evaluation,fork
+8,absolute_event_distribution,2058.258873370603,With evaluation,fork
+8,relative_event_distribution,5.203354610132614,With evaluation,fork
+8,circadian_event_distribution,0.2943275321821693,With evaluation,fork
+8,arrival_event_distribution,2066.007076923077,With evaluation,fork
+8,cycle_time_distribution,12.743076923076924,With evaluation,fork
+9,three_gram_distance,0.1872569548309901,With evaluation,fork
+9,two_gram_distance,0.1227782539031933,With evaluation,fork
+9,absolute_event_distribution,2075.164068207437,With evaluation,fork
+9,relative_event_distribution,5.22202043090816,With evaluation,fork
+9,circadian_event_distribution,0.3011319607690963,With evaluation,fork
+9,arrival_event_distribution,2082.4839999999995,With evaluation,fork
+9,cycle_time_distribution,13.146769230769234,With evaluation,fork
+0,three_gram_distance,0.1540892007849137,Complete,base
+0,two_gram_distance,0.1041876421672819,Complete,base
+0,absolute_event_distribution,2050.765544580191,Complete,base
+0,relative_event_distribution,6.798964010340837,Complete,base
+0,circadian_event_distribution,0.346160278846819,Complete,base
+0,arrival_event_distribution,2056.018461538461,Complete,base
+0,cycle_time_distribution,16.70584615384615,Complete,base
+1,three_gram_distance,0.1639606068671812,Complete,base
+1,two_gram_distance,0.112027158098933,Complete,base
+1,absolute_event_distribution,2046.636798829079,Complete,base
+1,relative_event_distribution,6.793882221079272,Complete,base
+1,circadian_event_distribution,0.334859611011396,Complete,base
+1,arrival_event_distribution,2055.816,Complete,base
+1,cycle_time_distribution,16.58461538461539,Complete,base
+2,three_gram_distance,0.1601584606677985,Complete,base
+2,two_gram_distance,0.1065735936391802,Complete,base
+2,absolute_event_distribution,2052.282913155382,Complete,base
+2,relative_event_distribution,6.448054633039467,Complete,base
+2,circadian_event_distribution,0.3432831245096005,Complete,base
+2,arrival_event_distribution,2056.057538461538,Complete,base
+2,cycle_time_distribution,15.84553846153846,Complete,base
+3,three_gram_distance,0.167376689076749,Complete,base
+3,two_gram_distance,0.1154276757725033,Complete,base
+3,absolute_event_distribution,2078.2723310328333,Complete,base
+3,relative_event_distribution,6.507747824677615,Complete,base
+3,circadian_event_distribution,0.3406080488488677,Complete,base
+3,arrival_event_distribution,2083.060307692308,Complete,base
+3,cycle_time_distribution,16.109230769230773,Complete,base
+4,three_gram_distance,0.158932907560789,Complete,base
+4,two_gram_distance,0.1053966359601685,Complete,base
+4,absolute_event_distribution,2085.7486832515788,Complete,base
+4,relative_event_distribution,6.474214122672869,Complete,base
+4,circadian_event_distribution,0.3594040177729346,Complete,base
+4,arrival_event_distribution,2092.298769230769,Complete,base
+4,cycle_time_distribution,16.000615384615386,Complete,base
+5,three_gram_distance,0.1639311582164928,Complete,base
+5,two_gram_distance,0.1122988676996424,Complete,base
+5,absolute_event_distribution,2096.3130061185325,Complete,base
+5,relative_event_distribution,6.58438043578199,Complete,base
+5,circadian_event_distribution,0.3442012786114225,Complete,base
+5,arrival_event_distribution,2091.5190769230767,Complete,base
+5,cycle_time_distribution,16.487384615384613,Complete,base
+6,three_gram_distance,0.1583325015803307,Complete,base
+6,two_gram_distance,0.1092625060618495,Complete,base
+6,absolute_event_distribution,2091.299335586621,Complete,base
+6,relative_event_distribution,6.42763514980558,Complete,base
+6,circadian_event_distribution,0.3361770324120032,Complete,base
+6,arrival_event_distribution,2090.1172307692304,Complete,base
+6,cycle_time_distribution,16.601230769230767,Complete,base
+7,three_gram_distance,0.149593225967126,Complete,base
+7,two_gram_distance,0.1002791736460078,Complete,base
+7,absolute_event_distribution,2084.4297092740494,Complete,base
+7,relative_event_distribution,6.8033169883355535,Complete,base
+7,circadian_event_distribution,0.3431004073210014,Complete,base
+7,arrival_event_distribution,2086.102769230769,Complete,base
+7,cycle_time_distribution,16.46153846153846,Complete,base
+8,three_gram_distance,0.1596266044340723,Complete,base
+8,two_gram_distance,0.1078706300243036,Complete,base
+8,absolute_event_distribution,2073.0642600742926,Complete,base
+8,relative_event_distribution,6.1176753285040135,Complete,base
+8,circadian_event_distribution,0.339448820239406,Complete,base
+8,arrival_event_distribution,2076.864307692307,Complete,base
+8,cycle_time_distribution,15.462153846153846,Complete,base
+9,three_gram_distance,0.1695123980695623,Complete,base
+9,two_gram_distance,0.1161783914909498,Complete,base
+9,absolute_event_distribution,2078.3308244560085,Complete,base
+9,relative_event_distribution,6.633453381561152,Complete,base
+9,circadian_event_distribution,0.3400864021616246,Complete,base
+9,arrival_event_distribution,2087.0738461538463,Complete,base
+9,cycle_time_distribution,16.239384615384616,Complete,base
+0,three_gram_distance,0.1363454884216129,Complete,fork
+0,two_gram_distance,0.0881892113705886,Complete,fork
+0,absolute_event_distribution,2089.9971851931105,Complete,fork
+0,relative_event_distribution,7.805257454962587,Complete,fork
+0,circadian_event_distribution,0.2933062867494264,Complete,fork
+0,arrival_event_distribution,2098.4264615384614,Complete,fork
+0,cycle_time_distribution,17.99107692307692,Complete,fork
+1,three_gram_distance,0.1324703846665779,Complete,fork
+1,two_gram_distance,0.0854786956197298,Complete,fork
+1,absolute_event_distribution,2064.6043058765613,Complete,fork
+1,relative_event_distribution,7.509897811042632,Complete,fork
+1,circadian_event_distribution,0.2878063139445299,Complete,fork
+1,arrival_event_distribution,2076.116307692308,Complete,fork
+1,cycle_time_distribution,17.58,Complete,fork
+2,three_gram_distance,0.1423435419440745,Complete,fork
+2,two_gram_distance,0.0912280701754386,Complete,fork
+2,absolute_event_distribution,2081.331771836215,Complete,fork
+2,relative_event_distribution,7.304586443334195,Complete,fork
+2,circadian_event_distribution,0.2899709261538548,Complete,fork
+2,arrival_event_distribution,2089.622769230769,Complete,fork
+2,cycle_time_distribution,16.87815384615385,Complete,fork
+3,three_gram_distance,0.1450356262902044,Complete,fork
+3,two_gram_distance,0.0941233572281959,Complete,fork
+3,absolute_event_distribution,2064.9715629623315,Complete,fork
+3,relative_event_distribution,7.666848721110058,Complete,fork
+3,circadian_event_distribution,0.2993328813079395,Complete,fork
+3,arrival_event_distribution,2072.1298461538463,Complete,fork
+3,cycle_time_distribution,17.96246153846154,Complete,fork
+4,three_gram_distance,0.1370232310457299,Complete,fork
+4,two_gram_distance,0.0871398716226302,Complete,fork
+4,absolute_event_distribution,2067.9285316164805,Complete,fork
+4,relative_event_distribution,7.330973054503968,Complete,fork
+4,circadian_event_distribution,0.2934307746139531,Complete,fork
+4,arrival_event_distribution,2071.463692307692,Complete,fork
+4,cycle_time_distribution,17.236000000000004,Complete,fork
+5,three_gram_distance,0.1368294955410621,Complete,fork
+5,two_gram_distance,0.0862622192373703,Complete,fork
+5,absolute_event_distribution,2091.356739121073,Complete,fork
+5,relative_event_distribution,7.419184011485033,Complete,fork
+5,circadian_event_distribution,0.2835034419515193,Complete,fork
+5,arrival_event_distribution,2101.472,Complete,fork
+5,cycle_time_distribution,17.208307692307695,Complete,fork
+6,three_gram_distance,0.144676888282835,Complete,fork
+6,two_gram_distance,0.0958720214789126,Complete,fork
+6,absolute_event_distribution,2067.3528710381665,Complete,fork
+6,relative_event_distribution,7.119976840657772,Complete,fork
+6,circadian_event_distribution,0.2933685329539827,Complete,fork
+6,arrival_event_distribution,2079.729538461538,Complete,fork
+6,cycle_time_distribution,16.872307692307693,Complete,fork
+7,three_gram_distance,0.143528549048365,Complete,fork
+7,two_gram_distance,0.0950618668460992,Complete,fork
+7,absolute_event_distribution,2112.3220922466726,Complete,fork
+7,relative_event_distribution,6.9718888955134535,Complete,fork
+7,circadian_event_distribution,0.2899460423454545,Complete,fork
+7,arrival_event_distribution,2110.395692307692,Complete,fork
+7,cycle_time_distribution,16.620615384615387,Complete,fork
+8,three_gram_distance,0.1405891163255117,Complete,fork
+8,two_gram_distance,0.0927411830565404,Complete,fork
+8,absolute_event_distribution,2073.70466648668,Complete,fork
+8,relative_event_distribution,7.85516956441635,Complete,fork
+8,circadian_event_distribution,0.2863432735164589,Complete,fork
+8,arrival_event_distribution,2086.861538461538,Complete,fork
+8,cycle_time_distribution,18.23969230769231,Complete,fork
+9,three_gram_distance,0.1362229102167182,Complete,fork
+9,two_gram_distance,0.0901862704841539,Complete,fork
+9,absolute_event_distribution,2071.055483685433,Complete,fork
+9,relative_event_distribution,7.230355970233913,Complete,fork
+9,circadian_event_distribution,0.2878996070855157,Complete,fork
+9,arrival_event_distribution,2077.4870769230765,Complete,fork
+9,cycle_time_distribution,16.77323076923077,Complete,fork
