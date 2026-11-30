@@ -219,7 +219,10 @@ class ControlFlowOptimizer:
         search_space = self._define_search_space(settings=self.settings)
 
         with simulation_workers(self.settings.num_evaluations_per_iteration):
-            self.trials, best_result = search(search_space, self._hyperopt_iteration, self.settings.num_iterations)
+            search_seed = self.settings.threshold_seed if self._sweeping_f_score() else None
+            self.trials, best_result = search(
+                search_space, self._hyperopt_iteration, self.settings.num_iterations, rng=search_seed
+            )
 
         assert best_result[
             "process_model_path"
@@ -403,6 +406,11 @@ class ControlFlowOptimizer:
                 if warnings.exists():
                     shutil.copyfile(warnings, output_dir / warnings.name)
                 return measures
+        repetitions = self.settings.num_evaluations_per_iteration
+        seeds = None
+        if policy_key is not None:
+            first_seed = self.settings.threshold_seed
+            seeds = range(first_seed, first_seed + repetitions)
         evaluation_measures = simulate_and_evaluate(
             process_model_path=bps_model.process_model,
             parameters_path=json_parameters_path,
@@ -412,7 +420,8 @@ class ControlFlowOptimizer:
             validation_log=self.event_log.validation_partition,
             validation_log_ids=self.event_log.log_ids,
             metrics=[self.settings.optimization_metric],
-            num_simulations=self.settings.num_evaluations_per_iteration,
+            num_simulations=repetitions,
+            seeds=seeds,
         )
 
         if policy_key is not None and all(np.isfinite(m["distance"]) and m["distance"] >= 0 for m in evaluation_measures):

@@ -137,8 +137,10 @@ This analysis treats event attributes as snapshots at completion. It examines bi
 
 The report includes per-transition counts for earlier and later cases. The later group starts at the 70th percentile of case arrival order. Cases spanning the cutoff appear only in the overall counts. A transition earns `repeated_in_later_cases` when at least three distinct cases exhibit it in each group. This is evidence of recurrence and leaves causality for the process owner to assess. Executable Prosimos updates continue to come from simulation attribute discovery.
 
-### Sweeping the gateway-rule F1 threshold
+### Optimizing the gateway-rule F1 threshold
 
-With `control_flow.discover_branch_rules: true` and an interval such as `f_score: [0.5, 1.0]`, the control-flow optimizer reuses a validated rule fit for each byte-identical BPMN graph within the run. The cutoff still applies independently to inclusive branches and to the weakest qualifying branch of each exclusive gateway. Trials with identical executable models share the first successful simulation evaluation and retain their own parameter files, logs, and scores. Set `num_evaluations_per_iteration` to the desired number of replications per distinct policy.
+With `control_flow.discover_branch_rules: true` and an interval such as `f_score: [0.5, 1.0]`, Cimba differential evolution chooses cutoffs in that continuous interval. The control-flow optimizer reuses a validated rule fit for each byte-identical BPMN graph within the run. The cutoff still applies independently to inclusive branches and to the weakest qualifying branch of each exclusive gateway. Trials with identical executable models share the first successful simulation evaluation and retain their own parameter files, logs, and scores. Set `num_evaluations_per_iteration` to the desired number of replications per distinct policy.
 
-Run `python benchmarking/benchmark_threshold_sweep.py` from the checkout to compare ten fixed cutoffs against independent fits and simulations. The benchmark uses the same seed for each policy and checks exported rules, event logs, and validation distances.
+Each distinct policy uses the same replication seeds, starting at `control_flow.threshold_seed` (default 4217). This setting also seeds candidate selection. Equivalent policies share those replications. The optimizer leaves the saved simulation budget unused.
+
+Run `python benchmarking/benchmark_threshold_sweep.py` from the checkout to benchmark the continuous search and independently verify the rules, seeded event logs and validation distances at the cutoffs it chose.

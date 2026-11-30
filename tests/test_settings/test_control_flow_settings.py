@@ -109,3 +109,11 @@ def test_control_flow_settings(test_data: dict):
         assert settings.prioritize_parallelism == settings_interval_values_sm1["prioritize_parallelism"]
     else:
         assert False
+
+
+def test_threshold_optimizer_settings_round_trip():
+    settings = ControlFlowSettings.from_dict(dict(discover_branch_rules=True, f_score=[0.5, 1.0], threshold_seed=12))
+    restored = ControlFlowSettings.from_dict(settings.to_dict())
+    assert restored.discover_branch_rules
+    assert restored.f_score == (0.5, 1.0)
+    assert restored.threshold_seed == 12

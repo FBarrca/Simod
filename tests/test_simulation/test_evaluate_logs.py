@@ -103,3 +103,24 @@ def test_absolute_score_from_observer_and_csv_match(tmp_path, monkeypatch, captu
         tmp_path / "model", tmp_path / "params", tmp_path, 2, epoch, validation, ids, [Metric.ABSOLUTE_EMD]
     )[0]
     assert score["distance"] == pytest.approx(3.0)
+
+
+def test_seeded_replications_are_reproducible_and_isolated(monkeypatch):
+    import random
+    from types import SimpleNamespace
+
+    import numpy as np
+    from simod.simulation import prosimos
+
+    def draw(settings):
+        return random.random(), np.random.random()
+
+    monkeypatch.setattr(prosimos, "_simulate", draw)
+    before = random.getstate(), np.random.get_state()
+    first = prosimos.simulate(SimpleNamespace(seed=31))
+    assert first == prosimos.simulate(SimpleNamespace(seed=31))
+    assert first != prosimos.simulate(SimpleNamespace(seed=32))
+    assert random.getstate() == before[0]
+    after = np.random.get_state()
+    assert np.array_equal(after[1], before[1][1])
+    assert after[2:] == before[1][2:]

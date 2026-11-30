@@ -1,4 +1,6 @@
 import multiprocessing
+import random
+from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor as Pool
 from contextlib import ExitStack, contextmanager, nullcontext
 from contextvars import ContextVar
@@ -80,9 +82,23 @@ class ProsimosSettings:
     num_simulation_cases: int
     simulation_start: pd.Timestamp
     capture_hours: bool = False
+    seed: int | None = None
 
 
 def simulate(settings: ProsimosSettings):
+    if settings.seed is None:
+        return _simulate(settings)
+    python_state, numpy_state = random.getstate(), np.random.get_state()
+    try:
+        random.seed(settings.seed)
+        np.random.seed(settings.seed % 2**32)
+        return _simulate(settings)
+    finally:
+        random.setstate(python_state)
+        np.random.set_state(numpy_state)
+
+
+def _simulate(settings: ProsimosSettings):
     """
     Runs a Prosimos simulation with the provided settings.
 
@@ -130,6 +146,8 @@ def simulate_and_evaluate(
     validation_log_ids: EventLogIDs,
     metrics: List[Metric],
     num_simulations: int = 1,
+    *,
+    seeds: Sequence[int] | None = None,
 ) -> List[dict]:
     """
     Simulates a process model using Prosimos multiple times and evaluates the results.
@@ -174,6 +192,9 @@ def simulate_and_evaluate(
             process_model_path, num_simulations, output_dir, parameters_path, simulation_cases, simulation_start_time
         )
         reference = _validation_hours(validation_log, validation_log_ids) if metrics == [Metric.ABSOLUTE_EMD] else None
+        if seeds is not None:
+            for job, seed in zip(jobs, seeds, strict=True):
+                job.seed = seed
         for job in jobs:
             job.capture_hours = reference is not None
         histograms = _map_repetitions(simulate, jobs)

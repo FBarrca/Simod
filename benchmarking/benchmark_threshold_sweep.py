@@ -1,8 +1,7 @@
-"""Compare ten F1 cutoffs through the control-flow optimizer with paired simulation seeds."""
+"""Benchmark continuous F1 optimization and independently verify the sampled candidates."""
 import hashlib
 import json
 import random
-from contextlib import nullcontext
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -22,7 +21,6 @@ from simod.settings.control_flow_settings import ControlFlowSettings
 from simod.simulation.parameters.BPS_model import BPSModel
 
 ASSETS = Path(__file__).resolve().parents[1] / "tests/assets/branch_rules"
-CUTOFFS = [.5, .6, .7, .8, .85, .9, .93, .95, .98, 1.]
 
 
 def run():
@@ -38,40 +36,46 @@ def run():
     settings = ControlFlowSettings.from_dict(dict(discover_branch_rules=True, f_score=[.5, 1.],
                                                   num_iterations=10, num_evaluations_per_iteration=1,
                                                   optimization_metric="two_gram_distance"))
-    simulate = control.simulate_and_evaluate
-
-    def seeded(**kwargs):
-        random.seed(4217)
-        np.random.seed(4217)
-        return simulate(**kwargs)
+    def signature(trial):
+        folder = trial["output_dir"]
+        parameters = json.loads((folder / (log.process_name + ".json")).read_text())
+        return (parameters.get("branch_rules"), trial["loss"],
+                hashlib.sha256((folder / "simulated_log_0.csv").read_bytes()).hexdigest())
 
     with TemporaryDirectory(dir=".") as root:
-        reference = None
-        for mode, cutoffs in [("warmup", [.5]), ("reference", CUTOFFS), ("sweep", CUTOFFS)]:
-            base = Path(root) / mode
-            base.mkdir()
-            opt = control.ControlFlowOptimizer(log, model, settings, base)
-            outputs = []
-            start = perf_counter()
-            strategy = nullcontext() if mode == "sweep" else patch.object(opt, "_sweeping_f_score", return_value=False)
-            with strategy, patch.object(
-                control, "simulate_and_evaluate", side_effect=seeded
-            ) as simulations, patch.object(control, "discover_branch_rules", wraps=control.discover_branch_rules) as fits:
-                for cutoff in cutoffs:
-                    result = opt._hyperopt_iteration(dict(f_score=cutoff, gateway_probabilities_method="discovery"))
-                    assert result["status"] == "ok"
-                    folder = result["output_dir"]
-                    params = json.loads((folder / (log.process_name + ".json")).read_text())
-                    outputs.append((params.get("branch_rules"), result["loss"],
-                                    hashlib.sha256((folder / "simulated_log_0.csv").read_bytes()).hexdigest()))
-            elapsed = perf_counter() - start
-            best = min(range(len(outputs)), key=lambda i: outputs[i][1])
-            print(f"RESULT {mode}: {elapsed:.3f}s, fits={fits.call_count + len(opt._rule_fits)}, "
-                  f"simulations={simulations.call_count}, best={cutoffs[best]}, loss={outputs[best][1]}", flush=True)
-            if mode == "reference":
-                reference = outputs
-            elif mode == "sweep":
-                assert outputs == reference, "Rules, scores or seeded event logs differed"
+        base = Path(root)
+        warmup = control.ControlFlowOptimizer(log, model, settings, base)
+        warmup._hyperopt_iteration(dict(f_score=.7, gateway_probabilities_method="discovery"))
+
+        optimizer = control.ControlFlowOptimizer(log, model, settings, base)
+        start = perf_counter()
+        with patch.object(control, "simulate_and_evaluate", wraps=control.simulate_and_evaluate) as simulations:
+            winner = optimizer.run()
+        optimized_seconds = perf_counter() - start
+        actual_runs = sum(call.kwargs["num_simulations"] for call in simulations.call_args_list)
+
+        reference = control.ControlFlowOptimizer(log, model, settings, base)
+        simulate = control.simulate_and_evaluate
+
+        def independent(**kwargs):
+            kwargs["seeds"] = [settings.threshold_seed]
+            return simulate(**kwargs)
+
+        start = perf_counter()
+        with patch.object(reference, "_sweeping_f_score", return_value=False), patch.object(
+            control, "simulate_and_evaluate", side_effect=independent
+        ) as references:
+            reference_trials = [reference._hyperopt_iteration(t["params"]) for t in optimizer.trials]
+        reference_seconds = perf_counter() - start
+        for trial, expected in zip(optimizer.trials, reference_trials, strict=True):
+            assert trial["status"] == expected["status"] == "ok"
+            assert signature(trial) == signature(expected)
+        best_index = min(range(len(reference_trials)), key=lambda i: reference_trials[i]["loss"])
+        assert winner.f_score == optimizer.trials[best_index]["params"]["f_score"]
+        print(json.dumps(dict(candidates=len(optimizer.trials), simulations=actual_runs, fits=len(optimizer._rule_fits),
+                              independent_simulations=references.call_count, independent_seconds=reference_seconds,
+                              optimized_seconds=optimized_seconds, best_cutoff=winner.f_score,
+                              best_loss=reference_trials[best_index]["loss"])), flush=True)
 
 
 if __name__ == "__main__":

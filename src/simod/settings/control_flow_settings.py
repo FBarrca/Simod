@@ -2,7 +2,7 @@ from enum import Enum
 from typing import List, Optional, Tuple, Union
 
 from pix_framework.discovery.gateway_probabilities import GatewayProbabilitiesDiscoveryMethod
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .common_settings import Metric
 from ..utilities import parse_single_value_or_interval
@@ -123,6 +123,7 @@ class ControlFlowSettings(BaseModel):
     """
 
     optimization_metric: Metric = Metric.THREE_GRAM_DISTANCE
+    threshold_seed: int = Field(default=4217, ge=0)
     num_iterations: int = 10
     num_evaluations_per_iteration: int = 3
     gateway_probabilities: Union[
@@ -201,6 +202,7 @@ class ControlFlowSettings(BaseModel):
         return ControlFlowSettings(
             optimization_metric=optimization_metric,
             num_iterations=num_iterations,
+            threshold_seed=config.get("threshold_seed", 4217),
             num_evaluations_per_iteration=num_evaluations_per_iteration,
             gateway_probabilities=gateway_probabilities,
             mining_algorithm=mining_algorithm,
@@ -243,6 +245,8 @@ class ControlFlowSettings(BaseModel):
                 dictionary["prioritize_parallelism"] = self.prioritize_parallelism
 
         if self.discover_branch_rules and self.f_score is not None:
+            dictionary["discover_branch_rules"] = True
             dictionary["f_score"] = self.f_score
+            dictionary["threshold_seed"] = self.threshold_seed
 
         return dictionary
