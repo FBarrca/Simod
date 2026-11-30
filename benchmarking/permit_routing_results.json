@@ -1,0 +1,856 @@
+{
+  "source_cases": 1199,
+  "eligible_cases": 1198,
+  "windows": [
+    {
+      "begin": "2012-02-08",
+      "end_exclusive": "2012-12-01",
+      "training": 382,
+      "training_p_other": 0.28272251308900526,
+      "hybrid_diagnostics": [
+        {
+          "gateway": "choice",
+          "type": "XOR",
+          "training_cases": 257,
+          "validation_cases": 115,
+          "purged_cases": 10,
+          "minimum_f1": 0.7,
+          "status": "probability_fallback",
+          "flows": {
+            "Flow_main": {
+              "validation_visits": 115,
+              "observed_positives": 41,
+              "reason": "no supported predictive rule",
+              "target": "main"
+            },
+            "Flow_other": {
+              "validation_visits": 115,
+              "observed_positives": 74,
+              "reason": "no supported predictive rule",
+              "target": "other"
+            }
+          },
+          "reason": "incomplete XOR rule set",
+          "gateway_name": "choice"
+        }
+      ],
+      "policies": {
+        "probabilities": {
+          "n": 239,
+          "actual_other": 219,
+          "expected_other": 67.57068062827226,
+          "brier": 0.4781225602735389,
+          "no_match": 239,
+          "deterministic": 0,
+          "rules": []
+        },
+        "PIX": {
+          "n": 239,
+          "actual_other": 219,
+          "expected_other": 67.57068062827226,
+          "brier": 0.4781225602735389,
+          "no_match": 239,
+          "deterministic": 0,
+          "rules": [
+            {
+              "id": "Flow_main",
+              "rules": [
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "467.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "467.5"
+                  },
+                  {
+                    "attribute": "first_nonmain",
+                    "comparison": ">",
+                    "value": "0.5"
+                  }
+                ]
+              ],
+              "matches": 0,
+              "correct": 0
+            },
+            {
+              "id": "Flow_other",
+              "rules": [
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "467.5"
+                  },
+                  {
+                    "attribute": "first_nonmain",
+                    "comparison": "<=",
+                    "value": "0.5"
+                  }
+                ]
+              ],
+              "matches": 0,
+              "correct": 0
+            }
+          ]
+        },
+        "hybrid": {
+          "n": 239,
+          "actual_other": 219,
+          "expected_other": 67.57068062827226,
+          "brier": 0.4781225602735389,
+          "no_match": 239,
+          "deterministic": 0,
+          "rules": []
+        }
+      }
+    },
+    {
+      "begin": "2012-12-01",
+      "end_exclusive": "2014-02-16",
+      "training": 637,
+      "training_p_other": 0.5321821036106751,
+      "hybrid_diagnostics": [
+        {
+          "gateway": "choice",
+          "type": "XOR",
+          "training_cases": 440,
+          "validation_cases": 192,
+          "purged_cases": 5,
+          "minimum_f1": 0.7,
+          "status": "probability_fallback",
+          "flows": {
+            "Flow_main": {
+              "validation_visits": 192,
+              "observed_positives": 12,
+              "reason": "no supported predictive rule",
+              "target": "main"
+            },
+            "Flow_other": {
+              "validation_visits": 192,
+              "observed_positives": 180,
+              "reason": "no supported predictive rule",
+              "target": "other"
+            }
+          },
+          "reason": "incomplete XOR rule set",
+          "gateway_name": "choice"
+        }
+      ],
+      "policies": {
+        "probabilities": {
+          "n": 241,
+          "actual_other": 221,
+          "expected_other": 128.25588697017312,
+          "brier": 0.22419501216730844,
+          "no_match": 241,
+          "deterministic": 0,
+          "rules": []
+        },
+        "PIX": {
+          "n": 241,
+          "actual_other": 221,
+          "expected_other": 128.25588697017312,
+          "brier": 0.22419501216730844,
+          "no_match": 241,
+          "deterministic": 0,
+          "rules": [
+            {
+              "id": "Flow_main",
+              "rules": [
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "19.5"
+                  },
+                  {
+                    "attribute": "first_nonmain",
+                    "comparison": "<=",
+                    "value": "0.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "19.5"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "34.0"
+                  },
+                  {
+                    "attribute": "first_nonmain",
+                    "comparison": "<=",
+                    "value": "0.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "40.5"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "434.5"
+                  },
+                  {
+                    "attribute": "first_nonmain",
+                    "comparison": "<=",
+                    "value": "0.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "434.5"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "444.5"
+                  },
+                  {
+                    "attribute": "first_nonmain",
+                    "comparison": "<=",
+                    "value": "0.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "444.5"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "481.5"
+                  },
+                  {
+                    "attribute": "first_nonmain",
+                    "comparison": "<=",
+                    "value": "0.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "481.5"
+                  },
+                  {
+                    "attribute": "first_nonmain",
+                    "comparison": ">",
+                    "value": "0.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "493.5"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "505.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "699.0"
+                  },
+                  {
+                    "attribute": "first_activities",
+                    "comparison": ">",
+                    "value": "3.5"
+                  },
+                  {
+                    "attribute": "first_activities",
+                    "comparison": "<=",
+                    "value": "11.5"
+                  }
+                ]
+              ],
+              "matches": 0,
+              "correct": 0
+            },
+            {
+              "id": "Flow_other",
+              "rules": [
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "34.0"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "40.5"
+                  },
+                  {
+                    "attribute": "first_nonmain",
+                    "comparison": "<=",
+                    "value": "0.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "481.5"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "486.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "486.5"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "493.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "505.5"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "514.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "514.5"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "699.0"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "699.0"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "774.5"
+                  },
+                  {
+                    "attribute": "first_activities",
+                    "comparison": "<=",
+                    "value": "3.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "774.5"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "1262.5"
+                  },
+                  {
+                    "attribute": "first_activities",
+                    "comparison": "<=",
+                    "value": "3.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "1262.5"
+                  },
+                  {
+                    "attribute": "first_activities",
+                    "comparison": "<=",
+                    "value": "3.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "699.0"
+                  },
+                  {
+                    "attribute": "first_activities",
+                    "comparison": ">",
+                    "value": "11.5"
+                  }
+                ]
+              ],
+              "matches": 0,
+              "correct": 0
+            }
+          ]
+        },
+        "hybrid": {
+          "n": 241,
+          "actual_other": 221,
+          "expected_other": 128.25588697017312,
+          "brier": 0.22419501216730844,
+          "no_match": 241,
+          "deterministic": 0,
+          "rules": []
+        }
+      }
+    },
+    {
+      "begin": "2014-02-16",
+      "end_exclusive": "2015-02-27",
+      "training": 894,
+      "training_p_other": 0.6364653243847874,
+      "hybrid_diagnostics": [
+        {
+          "gateway": "choice",
+          "type": "XOR",
+          "training_cases": 623,
+          "validation_cases": 269,
+          "purged_cases": 2,
+          "minimum_f1": 0.7,
+          "status": "probability_fallback",
+          "flows": {
+            "Flow_main": {
+              "validation_visits": 269,
+              "observed_positives": 28,
+              "predicted_positives": 21,
+              "precision": 0.42857142857142855,
+              "recall": 0.32142857142857145,
+              "f1": 0.3673469387755102,
+              "reason": "no supported predictive rule",
+              "target": "main"
+            },
+            "Flow_other": {
+              "validation_visits": 269,
+              "observed_positives": 241,
+              "predicted_positives": 248,
+              "precision": 0.9233870967741935,
+              "recall": 0.950207468879668,
+              "f1": 0.9366053169734151,
+              "target": "other"
+            }
+          },
+          "reason": "incomplete XOR rule set",
+          "gateway_name": "choice"
+        }
+      ],
+      "policies": {
+        "probabilities": {
+          "n": 240,
+          "actual_other": 223,
+          "expected_other": 152.75167785234942,
+          "brier": 0.15149004799583582,
+          "no_match": 240,
+          "deterministic": 0,
+          "rules": []
+        },
+        "PIX": {
+          "n": 240,
+          "actual_other": 223,
+          "expected_other": 152.75167785234942,
+          "brier": 0.15149004799583582,
+          "no_match": 240,
+          "deterministic": 0,
+          "rules": [
+            {
+              "id": "Flow_main",
+              "rules": [
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "19.5"
+                  },
+                  {
+                    "attribute": "first_nonmain",
+                    "comparison": "<=",
+                    "value": "0.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "19.5"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "33.5"
+                  },
+                  {
+                    "attribute": "first_nonmain",
+                    "comparison": "<=",
+                    "value": "0.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "40.5"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "228.0"
+                  },
+                  {
+                    "attribute": "first_nonmain",
+                    "comparison": "<=",
+                    "value": "0.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "228.0"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "438.5"
+                  },
+                  {
+                    "attribute": "first_nonmain",
+                    "comparison": "<=",
+                    "value": "0.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "438.5"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "447.5"
+                  },
+                  {
+                    "attribute": "first_nonmain",
+                    "comparison": "<=",
+                    "value": "0.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "447.5"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "485.0"
+                  },
+                  {
+                    "attribute": "first_nonmain",
+                    "comparison": "<=",
+                    "value": "0.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "485.0"
+                  },
+                  {
+                    "attribute": "first_nonmain",
+                    "comparison": ">",
+                    "value": "0.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "497.5"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "574.5"
+                  },
+                  {
+                    "attribute": "first_activities",
+                    "comparison": "<=",
+                    "value": "5.0"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "497.5"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "668.5"
+                  },
+                  {
+                    "attribute": "first_activities",
+                    "comparison": ">",
+                    "value": "5.0"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "668.5"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "708.5"
+                  },
+                  {
+                    "attribute": "first_activities",
+                    "comparison": ">",
+                    "value": "5.0"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "1678.5"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "1687.5"
+                  },
+                  {
+                    "attribute": "first_nonmain",
+                    "comparison": "<=",
+                    "value": "0.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "708.5"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "1419.0"
+                  },
+                  {
+                    "attribute": "first_nonmain",
+                    "comparison": ">",
+                    "value": "0.5"
+                  },
+                  {
+                    "attribute": "first_events",
+                    "comparison": "<=",
+                    "value": "11.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "1736.0"
+                  },
+                  {
+                    "attribute": "first_nonmain",
+                    "comparison": ">",
+                    "value": "0.5"
+                  }
+                ]
+              ],
+              "matches": 0,
+              "correct": 0
+            },
+            {
+              "id": "Flow_other",
+              "rules": [
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "33.5"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "40.5"
+                  },
+                  {
+                    "attribute": "first_nonmain",
+                    "comparison": "<=",
+                    "value": "0.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "485.0"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "490.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "490.5"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "497.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "574.5"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "708.5"
+                  },
+                  {
+                    "attribute": "first_activities",
+                    "comparison": "<=",
+                    "value": "5.0"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "708.5"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "1678.5"
+                  },
+                  {
+                    "attribute": "first_nonmain",
+                    "comparison": "<=",
+                    "value": "0.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "1687.5"
+                  },
+                  {
+                    "attribute": "first_nonmain",
+                    "comparison": "<=",
+                    "value": "0.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "708.5"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "1419.0"
+                  },
+                  {
+                    "attribute": "first_nonmain",
+                    "comparison": ">",
+                    "value": "0.5"
+                  },
+                  {
+                    "attribute": "first_events",
+                    "comparison": ">",
+                    "value": "11.5"
+                  }
+                ],
+                [
+                  {
+                    "attribute": "level_1",
+                    "comparison": ">",
+                    "value": "1419.0"
+                  },
+                  {
+                    "attribute": "level_1",
+                    "comparison": "<=",
+                    "value": "1736.0"
+                  },
+                  {
+                    "attribute": "first_nonmain",
+                    "comparison": ">",
+                    "value": "0.5"
+                  }
+                ]
+              ],
+              "matches": 0,
+              "correct": 0
+            }
+          ]
+        },
+        "hybrid": {
+          "n": 240,
+          "actual_other": 223,
+          "expected_other": 152.75167785234942,
+          "brier": 0.15149004799583582,
+          "no_match": 240,
+          "deterministic": 0,
+          "rules": []
+        }
+      }
+    }
+  ]
+}
