@@ -96,8 +96,13 @@ of each element:
 Control-flow, case-arrival and resource-model mining use differential evolution from
 [Cimba 0.10.0](https://github.com/FBarrca/cimba_python/tree/v0.10.0) with its `optimize` extra.
 `num_iterations` caps distinct candidate evaluations per stage. When a fixed or categorical
-search space fits within the budget, Simod evaluates each configuration once. Each candidate
-still runs `num_evaluations_per_iteration` simulations and uses the configured log-distance metric.
+search space fits within the budget, Simod evaluates each configuration once. Case-arrival candidates with the same retained observations share a distribution fit. Candidates with
+identical arrival models share their Cimba simulations and validation scores. Resource-calendar candidates
+reuse timestamp counts and working durations for crisp per-resource and pooled calendars. For the circadian
+metric, Simod can score the hourly event counts captured by Cimba-backed Prosimos directly. The
+control-flow optimizer also prepares its validation n-gram counts once per run.
+Run `python benchmarking/benchmark_mining_optimization.py arrivals` or replace `arrivals` with `resources`
+to compare continuous Cimba optimization with independent evaluations of the selected candidates.
 For crisp-calendar models with probability-based routing, Prosimos compiles a smaller Cimba trial
 when it writes simulation logs. Models with data rules, priorities, batching, or multitasking use
 the full trial. Parallel repetitions reuse worker processes throughout the stage to amortize compilation.

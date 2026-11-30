@@ -1,5 +1,6 @@
 import multiprocessing
 import random
+import shutil
 from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor as Pool
 from contextlib import ExitStack, contextmanager, nullcontext
@@ -16,7 +17,7 @@ from prosimos.simulation_engine import run_simulation
 from prosimos.warning_logger import warning_logger
 
 from simod.cli_formatter import print_message, print_notice, print_warning
-from simod.metrics import compute_metric
+from simod.metrics import compute_metric, ngram_counts, ngram_distance
 from ..settings.common_settings import Metric
 
 cpu_count = multiprocessing.cpu_count()
@@ -136,6 +137,12 @@ def _simulate(settings: ProsimosSettings):
     return histogram
 
 
+def copy_simulation_outputs(source_dir, output_dir):
+    for source in [*source_dir.glob("simulated_log_*.csv"), source_dir / "simulation_warnings.txt"]:
+        if source.exists():
+            shutil.copyfile(source, output_dir / source.name)
+
+
 def simulate_and_evaluate(
     process_model_path: Path,
     parameters_path: Path,
@@ -148,6 +155,7 @@ def simulate_and_evaluate(
     num_simulations: int = 1,
     *,
     seeds: Sequence[int] | None = None,
+    validation_summary=None,
 ) -> List[dict]:
     """
     Simulates a process model using Prosimos multiple times and evaluates the results.
@@ -191,7 +199,10 @@ def simulate_and_evaluate(
         jobs = _simulation_jobs(
             process_model_path, num_simulations, output_dir, parameters_path, simulation_cases, simulation_start_time
         )
-        reference = _validation_hours(validation_log, validation_log_ids) if metrics == [Metric.ABSOLUTE_EMD] else None
+        if validation_summary is None:
+            validation_summary = prepare_validation_summary(metrics, validation_log, validation_log_ids)
+        timed = metrics in ([Metric.ABSOLUTE_EMD], [Metric.CIRCADIAN_EMD])
+        reference = validation_summary if timed else None
         if seeds is not None:
             for job, seed in zip(jobs, seeds, strict=True):
                 job.seed = seed
@@ -199,13 +210,46 @@ def simulate_and_evaluate(
             job.capture_hours = reference is not None
         histograms = _map_repetitions(simulate, jobs)
         if reference is not None and all(hist is not None for hist in histograms):
+            if metrics == [Metric.CIRCADIAN_EMD]:
+                return [{"run_num": index, "metric": Metric.CIRCADIAN_EMD,
+                         "distance": _circadian_distance(reference, _weekly_counts(*hist))}
+                        for index, hist in enumerate(histograms)]
             hours, counts = reference
             return [
                 {"run_num": index, "metric": Metric.ABSOLUTE_EMD,
                  "distance": wasserstein_distance(hours, sim_hours, counts, sim_counts)}
                 for index, (sim_hours, sim_counts) in enumerate(histograms)
             ]
-        return evaluate_logs(metrics, [job.output_log_path for job in jobs], validation_log, validation_log_ids)
+        return evaluate_logs(metrics, [job.output_log_path for job in jobs], validation_log, validation_log_ids,
+                             validation_summary=validation_summary)
+
+
+def prepare_validation_summary(metrics, log, ids):
+    if metrics in ([Metric.TWO_GRAM_DISTANCE], [Metric.THREE_GRAM_DISTANCE]):
+        if not log[ids.activity].isna().any() and not isinstance(log[ids.case].dtype, pd.CategoricalDtype):
+            return ngram_counts(log, ids, 2 if metrics == [Metric.TWO_GRAM_DISTANCE] else 3)
+    if metrics in ([Metric.CIRCADIAN_EMD], [Metric.ABSOLUTE_EMD]):
+        histogram = _validation_hours(log, ids)
+        if histogram is not None and metrics == [Metric.CIRCADIAN_EMD]:
+            return _weekly_counts(*histogram)
+        return histogram
+    return None
+
+
+def _weekly_counts(hours, counts):
+    # The Unix epoch started on Thursday; Monday is weekday zero.
+    return np.bincount((hours + 72) % 168, weights=counts, minlength=168).reshape(7, 24)
+
+
+def _circadian_distance(reference, simulated):
+    distances = []
+    for observed, generated in zip(reference, simulated):
+        if observed.any() and generated.any():
+            # Wasserstein distance on a unit-spaced hour axis is the L1 distance between CDFs.
+            distances.append(np.abs(np.cumsum(observed / observed.sum() - generated / generated.sum())[:-1]).sum())
+        else:
+            distances.append(23.0 if observed.any() or generated.any() else 0.0)
+    return float(np.mean(distances))
 
 
 def _validation_hours(log, ids):
@@ -269,6 +313,8 @@ def evaluate_logs(
     simulation_log_paths: List[Path],
     validation_log: pd.DataFrame,
     validation_log_ids: EventLogIDs,
+    *,
+    validation_summary=None,
 ) -> List[dict]:
     """
     Calculates the evaluation metrics for the simulated logs comparing it with the validation log.
@@ -276,14 +322,14 @@ def evaluate_logs(
     w_count = min(len(simulation_log_paths), cpu_count)
 
     arguments = [
-        (path, index, validation_log, validation_log_ids, metrics) for index, path in enumerate(simulation_log_paths)
+        (path, index, validation_log, validation_log_ids, metrics, validation_summary) for index, path in enumerate(simulation_log_paths)
     ]
     print_notice(f"Evaluating {len(arguments)} simulated logs with {w_count} workers")
     return [measurement for run in _map_repetitions(_evaluate_log, arguments) for measurement in run]
 
 
 def _evaluate_log(arguments: Tuple) -> List[dict]:
-    path, index, validation_log, validation_log_ids, metrics = arguments
+    path, index, validation_log, validation_log_ids, metrics, validation_summary = arguments
     simulated_log = read_csv_log(path, log_ids=PROSIMOS_LOG_IDS)
     simulated_log["role"] = simulated_log["resource"]
     simulated_log["source"] = "simulation"
@@ -296,7 +342,13 @@ def _evaluate_log(arguments: Tuple) -> List[dict]:
 
     measurements = []
     for metric in metrics:
-        value = compute_metric(metric, validation_log, validation_log_ids, simulated_log, PROSIMOS_LOG_IDS)
+        if (validation_summary is not None and metric in (Metric.TWO_GRAM_DISTANCE, Metric.THREE_GRAM_DISTANCE)
+                and not simulated_log[PROSIMOS_LOG_IDS.activity].isna().any()
+                and not isinstance(simulated_log[PROSIMOS_LOG_IDS.case].dtype, pd.CategoricalDtype)):
+            n = 2 if metric == Metric.TWO_GRAM_DISTANCE else 3
+            value = ngram_distance(validation_summary, ngram_counts(simulated_log, PROSIMOS_LOG_IDS, n))
+        else:
+            value = compute_metric(metric, validation_log, validation_log_ids, simulated_log, PROSIMOS_LOG_IDS)
         measurements.append({"run_num": rep, "metric": metric, "distance": value})
 
     return measurements

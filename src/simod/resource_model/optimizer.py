@@ -11,7 +11,7 @@ from pix_framework.discovery.resource_calendar_and_performance.calendar_discover
     CalendarDiscoveryParameters,
 )
 from pix_framework.discovery.resource_model import ResourceModel, discover_resource_model
-from pix_framework.discovery.resource_profiles import discover_pool_resource_profiles
+from pix_framework.discovery.resource_profiles import discover_pool_resource_profiles, discover_differentiated_resource_profiles
 from pix_framework.filesystem.file_manager import create_folder, get_random_folder_id, remove_asset
 
 from .pooled_calendars import PooledCalendarDiscovery
@@ -23,7 +23,7 @@ from ..event_log.event_log import EventLog
 from ..prioritization.discovery import discover_prioritization_rules
 from ..settings.resource_model_settings import CalendarType, ResourceModelSettings
 from ..simulation.parameters.BPS_model import BPSModel
-from ..simulation.prosimos import simulate_and_evaluate, simulation_workers
+from ..simulation.prosimos import prepare_validation_summary, simulate_and_evaluate, simulation_workers
 from ..utilities import get_process_model_path, get_simulation_parameters_path, hyperopt_step
 
 
@@ -101,17 +101,20 @@ class ResourceModelOptimizer:
             ]
         )
         self.trials = []
+        self._validation_summary = None
         self.iteration_index = 0
         # Discover resource pools (performance purposes) if needed
         if self.settings.discovery_type is CalendarType.DIFFERENTIATED_BY_POOL:
-            self._resource_pools = discover_pool_resource_profiles(
+            self._profiles = discover_pool_resource_profiles(
                 self.event_log.train_partition, self.event_log.log_ids
             )
+        elif self.settings.discovery_type is CalendarType.DIFFERENTIATED_BY_RESOURCE:
+            self._profiles = discover_differentiated_resource_profiles(self.event_log.train_partition, self.event_log.log_ids)
         else:
-            self._resource_pools = None
-        self._pool_discovery = (
-            PooledCalendarDiscovery(self.event_log.train_partition, self.event_log.log_ids, self._resource_pools)
-            if self._resource_pools else None
+            self._profiles = None
+        self._profile_discovery = (
+            PooledCalendarDiscovery(self.event_log.train_partition, self.event_log.log_ids, self._profiles)
+            if self._profiles else None
         )
         # Prioritization
         if self.settings.discover_prioritization_rules and len(self.initial_bps_model.case_attributes) > 0:
@@ -212,6 +215,9 @@ class ResourceModelOptimizer:
             The parameters of the best iteration of the optimization process.
         """
         # Define search space
+        self._validation_summary = prepare_validation_summary(
+            [self.settings.optimization_metric], self.event_log.validation_partition, self.event_log.log_ids
+        )
         self.iteration_index = 0
         search_space = self._define_search_space(settings=self.settings)
 
@@ -252,13 +258,13 @@ class ResourceModelOptimizer:
 
     def _discover_resource_model(self, params: CalendarDiscoveryParameters) -> ResourceModel:
         print_step(f"Discovering resource model with {params}")
-        if self._pool_discovery is not None:
-            return self._pool_discovery.fit(params, copy.deepcopy(self._resource_pools))
+        if self._profile_discovery is not None:
+            return self._profile_discovery.fit(params, copy.deepcopy(self._profiles))
         return discover_resource_model(
             event_log=self.event_log.train_partition,
             log_ids=self.event_log.log_ids,
             params=params,
-            provided_profiles=copy.deepcopy(self._resource_pools),
+            provided_profiles=copy.deepcopy(self._profiles),
         )
 
     def cleanup(self):
@@ -348,7 +354,9 @@ class ResourceModelOptimizer:
             validation_log=self.event_log.validation_partition,
             validation_log_ids=self.event_log.log_ids,
             metrics=[self.settings.optimization_metric],
+            validation_summary=self._validation_summary,
             num_simulations=self.settings.num_evaluations_per_iteration,
+            seeds=range(4217, 4217 + self.settings.num_evaluations_per_iteration),
         )
 
         return evaluation_measures

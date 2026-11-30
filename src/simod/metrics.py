@@ -201,18 +201,21 @@ def get_n_grams_distribution_distance(
     ):
         return n_gram_distribution_distance(original_log, original_log_ids, simulated_log, simulated_log_ids, n=n)
 
-    def histogram(log, ids):
-        ordered = log.sort_values([ids.start_time, ids.end_time])
-        labels = ordered[ids.activity].to_numpy()
-        padding = [None] * (n - 1)
-        counts = Counter()
-        for positions in ordered.groupby(ids.case, sort=False).indices.values():
-            trace = padding + labels[positions].tolist() + padding
-            counts.update(zip(*(trace[offset:] for offset in range(n))))
-        return counts
+    return ngram_distance(ngram_counts(original_log, original_log_ids, n), ngram_counts(simulated_log, simulated_log_ids, n))
 
-    original = histogram(original_log, original_log_ids)
-    simulated = histogram(simulated_log, simulated_log_ids)
+
+def ngram_counts(log, ids, n):
+    ordered = log.sort_values([ids.start_time, ids.end_time])
+    labels = ordered[ids.activity].to_numpy()
+    padding = [None] * (n - 1)
+    counts = Counter()
+    for positions in ordered.groupby(ids.case, sort=False).indices.values():
+        trace = padding + labels[positions].tolist() + padding
+        counts.update(zip(*(trace[offset:] for offset in range(n))))
+    return counts
+
+
+def ngram_distance(original, simulated):
     difference = sum(abs(original[key] - simulated[key]) for key in original.keys() | simulated.keys())
     return difference / (original.total() + simulated.total())
 

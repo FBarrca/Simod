@@ -24,7 +24,7 @@ from ..cli_formatter import print_message, print_step, print_subsection
 from ..event_log.event_log import EventLog
 from ..settings.control_flow_settings import ControlFlowSettings, ProcessModelDiscoveryAlgorithm
 from ..simulation.parameters.BPS_model import BPSModel
-from ..simulation.prosimos import simulate_and_evaluate, simulation_workers
+from ..simulation.prosimos import copy_simulation_outputs, prepare_validation_summary, simulate_and_evaluate, simulation_workers
 from ..utilities import get_process_model_path, get_simulation_parameters_path, hyperopt_step
 
 
@@ -117,6 +117,7 @@ class ControlFlowOptimizer:
         self._rule_fits = {}
         self._policy_evaluations = {}
         self.trials = []
+        self._validation_summary = None
         self.iteration_index = 0
 
     def _hyperopt_iteration(self, hyperopt_iteration_dict: dict):
@@ -211,6 +212,9 @@ class ControlFlowOptimizer:
             If the best discovered process model path does not exist after optimization.
         """
         # Define search space
+        self._validation_summary = prepare_validation_summary(
+            [self.settings.optimization_metric], self.event_log.validation_partition, self.event_log.log_ids
+        )
         self.iteration_index = 0
         self._discovered_graphs.clear()
         self._gateway_probabilities.clear()
@@ -400,11 +404,7 @@ class ControlFlowOptimizer:
             )
             if policy_key in self._policy_evaluations:
                 previous_dir, measures = self._policy_evaluations[policy_key]
-                for source in previous_dir.glob("simulated_log_*.csv"):
-                    shutil.copyfile(source, output_dir / source.name)
-                warnings = previous_dir / "simulation_warnings.txt"
-                if warnings.exists():
-                    shutil.copyfile(warnings, output_dir / warnings.name)
+                copy_simulation_outputs(previous_dir, output_dir)
                 return measures
         repetitions = self.settings.num_evaluations_per_iteration
         seeds = None
@@ -420,6 +420,7 @@ class ControlFlowOptimizer:
             validation_log=self.event_log.validation_partition,
             validation_log_ids=self.event_log.log_ids,
             metrics=[self.settings.optimization_metric],
+            validation_summary=self._validation_summary,
             num_simulations=repetitions,
             seeds=seeds,
         )

@@ -1,3 +1,4 @@
+import hashlib
 import json
 import shutil
 from pathlib import Path
@@ -6,7 +7,9 @@ from typing import List, Optional, Tuple
 import numpy as np
 import pandas as pd
 from simod.search import STATUS_FAIL, STATUS_OK, search
-from pix_framework.discovery.case_arrival import discover_case_arrival_model, CaseArrivalModel
+from pix_framework.discovery.case_arrival import CaseArrivalModel, discover_case_arrival_calendar, _get_inter_arrival_times
+from pix_framework.statistics.utils import remove_outliers
+from pix_framework.statistics.distribution import get_best_fitting_distribution, get_observations_histogram
 from pix_framework.filesystem.file_manager import create_folder, get_random_folder_id, remove_asset
 
 from .settings import HyperoptIterationParams
@@ -14,7 +17,7 @@ from ..cli_formatter import print_message, print_step, print_subsection
 from ..event_log.event_log import EventLog
 from ..settings.case_arrival_settings import CaseArrivalSettings
 from ..simulation.parameters.BPS_model import BPSModel
-from ..simulation.prosimos import simulate_and_evaluate, simulation_workers
+from ..simulation.prosimos import copy_simulation_outputs, simulate_and_evaluate, simulation_workers
 from ..utilities import get_process_model_path, get_simulation_parameters_path, hyperopt_step
 
 
@@ -85,6 +88,9 @@ class CaseArrivalOptimizer:
                 "outlier_threshold",
             ]
         )
+        self._calendar = None
+        self._distributions = {}
+        self._evaluations = {}
         self.trials = []
         self.iteration_index = 0
 
@@ -150,6 +156,9 @@ class CaseArrivalOptimizer:
         """
         # Define search space
         self.iteration_index = 0
+        self._calendar = None
+        self._distributions.clear()
+        self._evaluations.clear()
         search_space = self._define_search_space()
 
         with simulation_workers(self.settings.num_evaluations_per_iteration):
@@ -237,17 +246,31 @@ class CaseArrivalOptimizer:
 
     def _discover_case_arrival_model(self, params: HyperoptIterationParams) -> CaseArrivalModel:
         print_step(f"Discovering Case Arrival Model with threshold {params.outlier_threshold}")
-        return discover_case_arrival_model(
-            self.event_log.train_partition,
-            self.event_log.log_ids,
-            outlier_threshold=params.outlier_threshold,
-        )
+        if self._calendar is None:
+            log, ids = self.event_log.train_partition, self.event_log.log_ids
+            self._intervals = _get_inter_arrival_times(log, ids)
+            self._calendar = discover_case_arrival_calendar(log, ids)
+        retained = remove_outliers(self._intervals, params.outlier_threshold)
+        key = hashlib.sha256(np.asarray(retained, dtype=np.float64).tobytes()).digest()
+        if key not in self._distributions:
+            if self.settings.use_observed_arrival_distribution:
+                distribution = get_observations_histogram(retained)
+            else:
+                distribution = get_best_fitting_distribution(retained).to_prosimos_distribution()
+            self._distributions[key] = distribution
+        return CaseArrivalModel(self._calendar, self._distributions[key])
 
     def _simulate_bps_model(self, bps_model: BPSModel, output_dir: Path) -> List[dict]:
         bps_model.replace_activity_names_with_ids()
 
         json_parameters_path = bps_model.to_json(output_dir, self.event_log.process_name)
 
+        # All other model components are fixed throughout this stage.
+        key = json.dumps(bps_model.case_arrival_model.to_dict(), sort_keys=True)
+        if key in self._evaluations:
+            previous, measures = self._evaluations[key]
+            copy_simulation_outputs(previous, output_dir)
+            return measures
         evaluation_measures = simulate_and_evaluate(
             process_model_path=bps_model.process_model,
             parameters_path=json_parameters_path,
@@ -258,6 +281,9 @@ class CaseArrivalOptimizer:
             validation_log_ids=self.event_log.log_ids,
             metrics=[self.settings.optimization_metric],
             num_simulations=self.settings.num_evaluations_per_iteration,
+            seeds=range(4217, 4217 + self.settings.num_evaluations_per_iteration),
         )
 
+        if evaluation_measures and all(np.isfinite(m["distance"]) and m["distance"] >= 0 for m in evaluation_measures):
+            self._evaluations[key] = (output_dir, evaluation_measures)
         return evaluation_measures

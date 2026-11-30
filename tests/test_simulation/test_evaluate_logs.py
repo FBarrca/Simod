@@ -74,7 +74,8 @@ def test_workers_reused_across_stages_and_released_on_resize(monkeypatch):
 
 
 @pytest.mark.parametrize("captures", [True, False])
-def test_absolute_score_from_observer_and_csv_match(tmp_path, monkeypatch, captures):
+@pytest.mark.parametrize("metric", [Metric.ABSOLUTE_EMD, Metric.CIRCADIAN_EMD])
+def test_hour_scores_from_observer_and_csv_match(tmp_path, monkeypatch, captures, metric):
     import numpy as np
     import pandas as pd
     from pix_framework.io.event_log import PROSIMOS_LOG_IDS as ids
@@ -100,9 +101,13 @@ def test_absolute_score_from_observer_and_csv_match(tmp_path, monkeypatch, captu
     for column in [ids.start_time, ids.end_time]:
         validation[column] = validation[column].dt.tz_convert("UTC") - pd.Timedelta(hours=3)
     score = prosimos.simulate_and_evaluate(
-        tmp_path / "model", tmp_path / "params", tmp_path, 2, epoch, validation, ids, [Metric.ABSOLUTE_EMD]
+        tmp_path / "model", tmp_path / "params", tmp_path, 2, epoch, validation, ids, [metric]
     )[0]
-    assert score["distance"] == pytest.approx(3.0)
+    from simod.metrics import compute_metric
+    expected = compute_metric(metric, validation, ids, log.assign(**{
+        ids.start_time: log[ids.start_time].dt.tz_convert("UTC"), ids.end_time: log[ids.end_time].dt.tz_convert("UTC")
+    }), ids)
+    assert score["distance"] == pytest.approx(expected)
 
 
 def test_seeded_replications_are_reproducible_and_isolated(monkeypatch):
